@@ -253,7 +253,7 @@ Metronome Design Tips for Nadai
 //get ride of the words clap wave finger but and replace them with numbers do not change anything else
 //in the drop down menu for add practice , change task to other
 //You are helping me add a new "Performance" module 
-
+//create a detailed prompt for copilot to code this on VS code for a bharatnatyam dancer-I now want to add a performance module as a seperate class-**Performance events (arangetram, recital, competition, class show) with a countdown, editable checklist templates (costume-have a place for number of costumes and number of pieces, jewelry- have a w, makeup, ghungroo, music backups, logistics, margam order), checklist items with due dates relative to the show that appear on the calendar, a phone-friendly day-of view, and post-performance reflection notes. **
 Prompt
 Goal:
 Add a self-contained Performance module (its own class/files, separate from existing modules) that lets a dancer plan, prepare for, perform, and reflect on shows.
@@ -371,3 +371,102 @@ Basically what should be done
 //can you get rid of that button and everything it does
 //when an event is marked complete can you strike out the tab in the performance events panel and canyou push it below the upcoming events
 //can you add a seperate tab just for saved reflections?
+//help me write a prompt to my copilot to help it do this for my bharatnatyam program-The user enters a jathi or korvai as syllables, and the app checks that the matras fit the chosen thalam and land on sama (basically if a phrase of syllables fits in the beat it needs to).
+Goal
+The user enters a jathi or korvai as syllables (solkattu), chooses a thalam and nadai, and the app checks that (1) the total matras fit the thalam, and (2) the phrase lands on sama. When it doesn't fit, the app explains why and suggests a fix.
+
+## Music-theory model (keep all of this data-driven and editable, not hardcoded in logic)
+
+**Matra**: the smallest counting unit. Each syllable = 1 matra by default.
+
+**Nadai/gati** = matras per akshara (beat):
+- Tisra = 3, Chatusra = 4, Khanda = 5, Misra = 7, Sankeerna = 9
+
+**Thalam** = a list of angas (segments), each with a length in aksharas. Provide these presets as data, and let the user define custom ones:
+- Adi (Chatusra jati Triputa): 4 + 2 + 2 = 8 aksharas
+- Rupakam: 2 + 4 = 6
+- Khanda Chapu: 2 + 3 = 5
+- Misra Chapu: 3 + 2 + 2 = 7
+- Misra Triputa (Tisra jati): 3 + 2 + 2 = 7
+- Eka: 4
+- Matya: 4 + 2 + 4 = 10
+- Jhampa: 7 + 1 + 2 = 10
+- Ata: 5 + 5 + 2 + 2 = 14
+- Dhruva: 4 + 2 + 4 + 4 = 14
+(Please double check these against standard references and tell me if any look wrong. Each preset should also record the anga type, such as laghu, drutam, anudrutam, so I can show clap/wave marks.)
+
+**Avartanam length in matras** = total aksharas x nadai.
+Example: Adi in chatusra nadai = 8 x 4 = 32 matras.
+
+**Sama** = the first beat of an avartanam (the position 0 of the cycle).
+
+## Input parsing
+- The user types syllables separated by spaces, e.g. "ta ka di mi ta ka ju na"
+- Also accept syllables without spaces (e.g. "takadimitakajuna") using greedy matching against the lexicon.
+- Rests/karvai: "-" or "," counts as 1 matra of silence.
+- Repeat shorthand: "(ta ka di mi) x3" or "(ta ka di mi)*3".
+- Start with a configurable syllable lexicon (data file/map), each entry carrying its matra length (default 1). Seed it with common solkattu syllables: ta, ka, di, mi, ju, na, ki, tha, tham, dhin, gi, na, tom, dhom, ri, ku, ta ri ki ta, ta di gi na tom, etc. The user can add syllables.
+- Unknown syllables: do not fail silently. Highlight them, report their position, and let the user assign a matra value.
+- Also allow a mode where the user enters the phrase as a list of groups with explicit matra counts (for people who think in numbers like 3 + 2 + 2).
+
+## Input fields for the checker
+1. Thalam (dropdown, plus custom)
+2. Nadai (dropdown)
+3. Starting position (eduppu): sama, or an offset in matras/aksharas after or before sama (anagata = starts after sama, atita = starts before sama)
+4. Korvai structure mode:
+   a. Single phrase: just check total length
+   b. Korvai pattern: phrase repeated N times (default 3) with a gap (arudi) between repeats; the gap can be a rest length
+   c. Full korvai: separate segments the user types in order (e.g. part 1, part 2, part 3 + gaps)
+5. Number of avartanams the whole piece should span (or "auto-detect smallest that fits")
+
+## Checks to perform
+1. Total matras = sum of all syllables + rests + gaps
+2. Does total fit a whole number of aksharas? (Total matras mod nadai == 0, or report the leftover matras)
+3. Does it fit the avartanam? Show total as "X avartanams + Y matras"
+4. Does it land on sama? Condition: (eduppu offset + total matras) mod avartanam length == 0 (adjust so atita/anagata starts are handled correctly). In pattern mode, also check that the FINAL syllable of the final repeat lands where intended.
+5. Show where every repeat starts and ends (akshara + matra position within the cycle), so the user sees how the pattern drifts across the thalam.
+
+## Suggestions when it fails
+- "Add N matras of rest/gap" or "remove N matras"
+- For pattern mode, solve for the gap: given phrase length p, repeats r, and a target of k avartanams, gap g = (k * avartanam - eduppu - r*p) / (r - 1). If g is not a non-negative integer, say so and list nearby valid combinations (different k, or phrase length changes).
+- Example to include in the explanation: in Adi chatusra (32 matras), phrase of 8 matras x3 with gap 4 x2 = 24 + 8 = 32, which lands on sama.
+- Never silently auto-fix the user's input; only suggest.
+
+## Output / UI
+- Result summary card: PASS or FAIL, total matras, avartanams, landing position, and a plain-English reason.
+- A talam grid visualization: one row per avartanam, columns are aksharas, each akshara subdivided into the nadai's matras, with syllables placed in the cells. Mark sama (e.g. highlighted first cell), anga boundaries, and use clap/wave labels where available. Show where each repeat starts and ends, with color or brackets.
+- Highlight the cell where the phrase ends, green if on sama and red if not.
+- Mobile-friendly: grid scrolls horizontally if needed, large text, usable on a phone.
+- Optional: a play button that taps a click track at the thalam's beat while highlighting cells, only if the project already supports audio. Skip it otherwise.
+- Save/load: let the user save a korvai (name, thalam, nadai, eduppu, syllables, notes) and view saved ones. Use the project's existing persistence. Optional: attach a saved korvai to a margam piece in the Performance module if that is simple, but keep the coupling loose.
+
+## Edge cases to handle
+- Empty input, only rests, unknown syllables, mixed upper/lower case, extra spaces
+- Very long phrases (multiple avartanams)
+- Nadai changes mid-phrase: out of scope, but leave a clear extension point and a code comment
+- A phrase that fits the thalam but starts off sama (valid if eduppu is set correctly)
+
+## Quality requirements
+- Parsing, matra counting, and landing logic live in pure functions/methods with no UI dependency.
+- Unit tests for at least: 
+  - Adi chatusra, "ta ka di mi ta ka ju na" x4 = 32 matras, PASS, lands on sama
+  - 3 x 8-matra phrase + 2 x 4-matra gaps = 32, PASS
+  - 3 x 7-matra phrase + 2 x 1-matra gaps = 23, FAIL with a useful suggestion
+  - Tisra nadai Rupakam avartanam = 6 x 3 = 18 matras
+  - Eduppu offsets (atita and anagata)
+  - Rest handling, repeat shorthand, no-space parsing, unknown syllable reporting
+  - Gap solver returns non-integer cases correctly
+- Clear error messages written for a dance student, not a programmer.
+- Keep accessibility in mind: labels, contrast, keyboard navigation.
+
+## How to work
+
+  build in this order: data (thalams, nadais, lexicon), parser, checker logic with tests, gap solver with tests, persistence, input form, grid visualization, saved korvais.
+ After each stage, tell me what changed and how to run it.
+
+## Acceptance criteria
+- I can pick Adi, chatusra nadai, enter "ta ka di mi ta ka ju na" repeated 4 times, and see PASS on sama.
+- I can enter a phrase that doesn't fit and get a clear reason plus a concrete fix.
+- The grid shows exactly where each repeat starts and ends.
+- Changing thalam or nadai recalculates everything.
+- Theory data (thalams, nadais, syllables) can be edited without touching the checking logic.

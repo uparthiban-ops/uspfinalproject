@@ -70,6 +70,7 @@ public final class PracticePlannerFrame extends JFrame {
 
     private final transient Planner planner;
     private final transient PerformanceManager performanceManager;
+    private final transient KorvaiManager korvaiManager;
     private final JPanel calendarPanel = new JPanel(new GridLayout(0, 7, 4, 4));
     private final JPanel checklistPanel = new JPanel();
     private final JLabel monthLabel = new JLabel("", SwingConstants.CENTER);
@@ -84,9 +85,15 @@ public final class PracticePlannerFrame extends JFrame {
     }
 
     public PracticePlannerFrame(Planner planner, PerformanceManager performanceManager) throws IOException {
+        this(planner, performanceManager, new KorvaiManager());
+    }
+
+    public PracticePlannerFrame(Planner planner, PerformanceManager performanceManager,
+                                KorvaiManager korvaiManager) throws IOException {
         super("Dance Practice Planner");
         this.planner = planner;
         this.performanceManager = performanceManager;
+        this.korvaiManager = korvaiManager;
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(900, 650));
         setSize(1100, 780);
@@ -132,10 +139,13 @@ public final class PracticePlannerFrame extends JFrame {
         addRecurring.addActionListener(event -> addRecurringPractice());
         JButton performance = new JButton("Performance Planner");
         performance.addActionListener(event -> openPerformancePlanner(null));
+        JButton korvaiChecker = new JButton("Korvai Checker");
+        korvaiChecker.addActionListener(event -> openKorvaiChecker());
         actions.add(adavuLibrary);
         actions.add(addPractice);
         actions.add(addRecurring);
         actions.add(performance);
+        actions.add(korvaiChecker);
 
         toolbar.setBorder(BorderFactory.createCompoundBorder(
                 ORNATE_BORDER, BorderFactory.createEmptyBorder(4, 8, 4, 8)));
@@ -939,6 +949,10 @@ public final class PracticePlannerFrame extends JFrame {
 
     private void openPerformancePlanner(String eventId) {
         new PerformancePlannerFrame(this, performanceManager, eventId).setVisible(true);
+    }
+
+    private void openKorvaiChecker() {
+        new KorvaiCheckerFrame(korvaiManager, this).setVisible(true);
     }
 
     void refreshPerformanceCalendar() {

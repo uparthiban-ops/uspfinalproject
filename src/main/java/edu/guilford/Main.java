@@ -13,7 +13,8 @@ public class Main {
                 planner.load();
                 PerformanceManager performanceManager = PerformanceStore.load(
                         Path.of("performance-planner-data.bin"));
-                new PracticePlannerFrame(planner, performanceManager).setVisible(true);
+                KorvaiManager korvaiManager = KorvaiStore.load(Path.of("korvai-checker-data.bin"));
+                new PracticePlannerFrame(planner, performanceManager, korvaiManager).setVisible(true);
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(null,
                         "Could not load planner data: " + e.getMessage(),
