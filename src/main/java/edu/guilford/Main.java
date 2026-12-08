@@ -11,11 +11,13 @@ public class Main {
             try {
                 Planner planner = new Planner(Path.of("practice-planner-data.txt"));
                 planner.load();
-                new PracticePlannerFrame(planner).setVisible(true);
+                PerformanceManager performanceManager = PerformanceStore.load(
+                        Path.of("performance-planner-data.bin"));
+                new PracticePlannerFrame(planner, performanceManager).setVisible(true);
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(null,
-                        "Could not read or save practice planner data: " + e.getMessage(),
-                        "Practice Planner Error", JOptionPane.ERROR_MESSAGE);
+                        "Could not load planner data: " + e.getMessage(),
+                        "Planner Data Error", JOptionPane.ERROR_MESSAGE);
             }
         });
     }

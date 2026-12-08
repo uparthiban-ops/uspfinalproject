@@ -69,6 +69,7 @@ public final class PracticePlannerFrame extends JFrame {
                     BorderFactory.createEmptyBorder(6, 8, 6, 8)));
 
     private final transient Planner planner;
+    private final transient PerformanceManager performanceManager;
     private final JPanel calendarPanel = new JPanel(new GridLayout(0, 7, 4, 4));
     private final JPanel checklistPanel = new JPanel();
     private final JLabel monthLabel = new JLabel("", SwingConstants.CENTER);
@@ -79,8 +80,13 @@ public final class PracticePlannerFrame extends JFrame {
     private LocalDate selectedDate = LocalDate.now();
 
     public PracticePlannerFrame(Planner planner) throws IOException {
+        this(planner, new PerformanceManager());
+    }
+
+    public PracticePlannerFrame(Planner planner, PerformanceManager performanceManager) throws IOException {
         super("Dance Practice Planner");
         this.planner = planner;
+        this.performanceManager = performanceManager;
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(900, 650));
         setSize(1100, 780);
@@ -124,9 +130,12 @@ public final class PracticePlannerFrame extends JFrame {
         addPractice.addActionListener(event -> addPracticeItem());
         JButton addRecurring = new JButton("Add Recurring Practice");
         addRecurring.addActionListener(event -> addRecurringPractice());
+        JButton performance = new JButton("Performance Planner");
+        performance.addActionListener(event -> new PerformancePlannerFrame(performanceManager).setVisible(true));
         actions.add(adavuLibrary);
         actions.add(addPractice);
         actions.add(addRecurring);
+        actions.add(performance);
 
         toolbar.setBorder(BorderFactory.createCompoundBorder(
                 ORNATE_BORDER, BorderFactory.createEmptyBorder(4, 8, 4, 8)));
@@ -784,15 +793,29 @@ public final class PracticePlannerFrame extends JFrame {
             LocalDate date = displayedMonth.atDay(dayNumber);
             List<PracticeItem> items = planner.itemsOn(date);
             int completed = countCompleted(items);
-            String itemSummary = items.isEmpty() ? " " : completed + "/" + items.size() + " practice";
+            List<PerformanceCalendarEntry> performanceEntries =
+                    performanceManager.getCalendarEntries(date, date);
+            long shows = performanceEntries.stream().filter(entry ->
+                    entry.type() == PerformanceCalendarEntry.EntryType.PERFORMANCE).count();
+            long dueItems = performanceEntries.size() - shows;
+            String itemSummary = (items.isEmpty() ? "" : completed + "/" + items.size() + " practice")
+                    + (shows == 0 ? "" : " · " + shows + " show")
+                    + (dueItems == 0 ? "" : " · " + dueItems + " due");
+            if (itemSummary.isEmpty()) itemSummary = " ";
             JButton dayButton = new JButton("<html><center><b>" + dayNumber + "</b><br>"
                     + itemSummary + "</center></html>");
             dayButton.setHorizontalAlignment(SwingConstants.CENTER);
             dayButton.setFocusPainted(false);
             dayButton.setFont(SERIF_FONT);
             dayButton.setBorder(date.equals(selectedDate) ? SELECTED_DAY_BORDER : DAY_BORDER);
-            dayButton.setToolTipText(items.isEmpty() ? date.toString()
-                    : date + ": " + completed + " of " + items.size() + " complete");
+            String performanceSummary = performanceEntries.stream().map(entry ->
+                    (entry.type() == PerformanceCalendarEntry.EntryType.PERFORMANCE ? "SHOW: " : "DUE: ")
+                            + entry.title() + (entry.overdue() ? " (overdue)" : "")
+                            + (entry.completed() ? " (done)" : ""))
+                    .reduce((left, right) -> left + "; " + right).orElse("");
+            dayButton.setToolTipText(date + (items.isEmpty() ? "" : ": " + completed
+                    + " of " + items.size() + " practice complete")
+                    + (performanceSummary.isEmpty() ? "" : " · " + performanceSummary));
             dayButton.addActionListener(event -> {
                 selectedDate = date;
                 refreshSafely();
@@ -808,10 +831,14 @@ public final class PracticePlannerFrame extends JFrame {
                 + selectedDate + " (" + selectedDate.getDayOfWeek() + ")</center></html>");
         checklistPanel.removeAll();
         List<PracticeItem> items = planner.itemsOn(selectedDate);
+        List<PerformanceCalendarEntry> performanceEntries =
+                performanceManager.getCalendarEntries(selectedDate, selectedDate);
         if (items.isEmpty()) {
-            JLabel emptyMessage = new JLabel("No practice planned for this day.");
-            emptyMessage.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-            checklistPanel.add(emptyMessage);
+            if (performanceEntries.isEmpty()) {
+                JLabel emptyMessage = new JLabel("No practice or performance items planned for this day.");
+                emptyMessage.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+                checklistPanel.add(emptyMessage);
+            }
         } else {
             for (PracticeItem item : items) {
                 JCheckBox checkBox = new JCheckBox(item.title() + " - " + item.type().displayName()
@@ -832,6 +859,23 @@ public final class PracticePlannerFrame extends JFrame {
                 itemPanel.add(practiceButton);
                 checklistPanel.add(itemPanel);
                 checklistPanel.add(Box.createVerticalStrut(4));
+            }
+        }
+        if (!performanceEntries.isEmpty()) {
+            JLabel performanceHeading = new JLabel("Performance plan");
+            performanceHeading.setForeground(GOLD);
+            performanceHeading.setFont(SERIF_FONT);
+            performanceHeading.setBorder(BorderFactory.createEmptyBorder(10, 4, 4, 4));
+            checklistPanel.add(performanceHeading);
+            for (PerformanceCalendarEntry entry : performanceEntries) {
+                String kind = entry.type() == PerformanceCalendarEntry.EntryType.PERFORMANCE
+                        ? "SHOW" : entry.overdue() ? "OVERDUE" : "DUE";
+                String state = entry.completed() ? " · complete" : "";
+                JLabel item = new JLabel(kind + " · " + entry.title() + state);
+                item.setForeground(entry.overdue() ? SOFT_GOLD : CREAM);
+                item.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 4));
+                item.setToolTipText("Open Performance Planner to edit this item.");
+                checklistPanel.add(item);
             }
         }
         checklistPanel.revalidate();

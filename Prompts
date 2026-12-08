@@ -252,3 +252,107 @@ Metronome Design Tips for Nadai
 4. Use Lookahead Audio Scheduling: Do not use setInterval directly to trigger audio, as browser drift will ruin the subdivisions. Use a Web Audio API lookahead scheduler (audioContext.currentTime) to schedule sub-pulses ahead of time."
 //get ride of the words clap wave finger but and replace them with numbers do not change anything else
 //in the drop down menu for add practice , change task to other
+//You are helping me add a new "Performance" module 
+
+Prompt
+Goal:
+Add a self-contained Performance module (its own class/files, separate from existing modules) that lets a dancer plan, prepare for, perform, and reflect on shows.
+
+Core class design
+Create a separate PerformanceManager class that owns all performance logic, plus these model classes/types:
+
+1. PerformanceEvent
+   - id, title, eventType (enum: ARANGETRAM, RECITAL, COMPETITION, CLASS_SHOW), date, callTime, showTime, venue, notes, status (UPCOMING, COMPLETED)
+   - Holds its own checklist items, costume info, jewelry list, margam order, music backups, logistics, and reflection
+
+2. ChecklistTemplate (editable, one default per event type)
+   - A list of template items with a category and a relative due offset (see below)
+   - Creating a new event copies the matching template into that event. Editing an event's checklist must NOT change the template, and editing the template must NOT change existing events.
+   - Users can add, rename, delete, and reorder template items, and edit offsets.
+
+3. ChecklistItem
+   - id, title, category, isDone, dueOffsetDays (integer relative to the show date, e.g. -30 = 30 days before, 0 = day of), computed dueDate, optional dueTime (for day-of items), notes, sortOrder
+   - dueDate is ALWAYS computed from the event date + offset. If the event date changes, recompute all due dates.
+
+4. Categories (enum or constants): COSTUME, JEWELRY, MAKEUP, CHALANGA, MUSIC_BACKUPS, LOGISTICS, MARGAM_ORDER
+
+ Category-specific requirements
+
+Costume
+- A field for NUMBER OF COSTUMES for the event.
+- For each costume: a name/label (e.g. "Pushpanjali costume"), NUMBER OF PIECES (e.g. blouse, pyjama, pleated fan, dupatta, belt, etc.), which margam items it is worn for, and a per-piece packed checkbox.
+- Show a total like "3 costumes, 14 pieces, 11/14 packed".
+- Checklist items: fittings, alterations, ironing/pleating, backup safety pins, etc.
+
+**Jewelry**
+- A jewelry list where each piece (e.g. chocker necklace, netti chuti, jimikki, nethi chutti, long chain, odiyanam, bangles, nose ring, hair accessories) has a quantity, a checkbox for packed, and notes.
+- Pre-fill common Bharatanatyam jewelry pieces as editable defaults. Allow the user to input their own custom items and remove any item from the list
+
+**Makeup**
+- Checklist items for makeup kit, alta/kumkum, bindi, eye makeup, lipstick, setting spray, touch-up kit, hair pins, flowers, makeup artist booking, etc.
+
+
+Music backups
+- Checklist items for primary track, backup on phone, backup on pen drive, cloud copy, printed cue sheet, tested with venue sound system, sound check time, a named person controlling the music, etc.
+can you add a place where the user can store mp3 files
+
+**Logistics**
+- Items for transport, parking, arrival/call time, venue walkthrough, food and water, extra clothes, tickets/invites for family, photographer/videographer, stage props, first-aid items, who is bringing what, etc.
+
+**Margam order**
+- An ordered, reorderable list of pieces (e.g. Pushpanjali, Alarippu, Jatiswaram, Varnam, Padam, Thillana, Mangalam).
+- Each piece: order number, name, optional raga, tala, duration, and costume worn.
+- Show total estimated runtime.
+- Include this list in the day-of view as a running order.
+allow the user to edit and remove any item as well as add custom items
+## Relative due dates
+- Each item's dueOffsetDays is relative to the show date.
+- Provide different default templates per event type, with realistic lead times:
+  - ARANGETRAM: items starting around -180 days (venue, invitations, costumes, jewelry) down to day-of
+  - RECITAL and COMPETITION: starting around -45 to -30 days
+  - CLASS_SHOW: starting around -14 days
+- Include several sensible default items per category in each template.
+
+## Calendar integration
+- Use the existing calendar feature if there is one. Expose a method such as getCalendarEntries(startDate, endDate) that returns performance events and checklist items with due dates in that range, in whatever shape the calendar already consumes.
+- Performance events should look different from checklist due dates.
+- Mark overdue items (past due and not done). Completed items should be visually distinct or hidden by a setting.
+- If no calendar exists yet, build a minimal month/agenda view and tell me.
+
+## Countdown
+- Each upcoming event shows a live countdown (days, hours, minutes; switch to hours/minutes once under 24 hours).
+- Handle "today", "show started", and "past" states.
+- Show an overall checklist progress bar (done/total) and "X items due this week".
+
+
+## Post-performance reflection
+- After the event is marked completed, a reflection form with:
+  - Overall rating (1-5)
+  - What went well
+  - What I'd improve
+  - Costume/jewelry issues
+  - Music/tech issues
+  - Feedback from guru/audience
+  - What to pack or do differently next time
+  - Link/notes for photos or video
+- Optional button: "Add these lessons to my template" that turns chosen reflection points into new template items.
+- Past events list with the reflection viewable later.
+
+
+
+## Quality requirements
+- Keep UI code separate from logic code.
+- Add input validation and clear comments only where they help.
+- Write unit tests for: computing due dates from offsets, recomputing when the event date changes, template-copy independence, costume/piece totals, and countdown states.
+- Keep accessibility in mind: labels, contrast, keyboard use.
+
+. After each stage, tell me what changed and how to run it.
+
+Basically what should be done
+- I can create an event of each type and get the correct default checklist.
+- Changing the show date shifts every due date correctly.
+- Checklist items appear on the calendar on the correct dates.
+- I can set the number of costumes and pieces and see totals.
+- I can edit templates without affecting existing events.
+- The day-of view is usable on a phone-sized screen.
+- I can write and revisit a reflection after the show.
