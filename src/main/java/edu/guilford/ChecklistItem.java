@@ -2,6 +2,7 @@ package edu.guilford;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
@@ -15,6 +16,8 @@ public final class ChecklistItem implements Serializable {
     private int dueOffsetDays;
     private LocalTime dueTime;
     private String notes;
+    private String assigneeName = "";
+    private String assigneeEmail = "";
     private int sortOrder;
 
     public ChecklistItem(String title, ChecklistCategory category, int dueOffsetDays, int sortOrder) {
@@ -40,8 +43,20 @@ public final class ChecklistItem implements Serializable {
     public int dueOffsetDays() { return dueOffsetDays; }
     public LocalTime dueTime() { return dueTime; }
     public String notes() { return notes; }
+    public String assigneeName() { return Objects.requireNonNullElse(assigneeName, ""); }
+    public String assigneeEmail() { return Objects.requireNonNullElse(assigneeEmail, ""); }
     public int sortOrder() { return sortOrder; }
     public LocalDate dueDate(LocalDate eventDate) { return eventDate.plusDays(dueOffsetDays); }
+
+    public void setDueDate(LocalDate eventDate, LocalDate dueDate) {
+        Objects.requireNonNull(eventDate, "eventDate");
+        Objects.requireNonNull(dueDate, "dueDate");
+        long offset = ChronoUnit.DAYS.between(eventDate, dueDate);
+        if (offset < Integer.MIN_VALUE || offset > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Due date is too far from the performance date.");
+        }
+        dueOffsetDays = (int) offset;
+    }
 
     public void setTitle(String value) {
         if (value == null || value.isBlank()) {
@@ -55,9 +70,25 @@ public final class ChecklistItem implements Serializable {
     public void setDueOffsetDays(int value) { dueOffsetDays = value; }
     public void setDueTime(LocalTime value) { dueTime = value; }
     public void setNotes(String value) { notes = Objects.requireNonNullElse(value, ""); }
+    public void setAssignee(String name, String email) {
+        String normalizedName = Objects.requireNonNullElse(name, "").trim();
+        String normalizedEmail = Objects.requireNonNullElse(email, "").trim();
+        if (normalizedName.isEmpty() != normalizedEmail.isEmpty()) {
+            throw new IllegalArgumentException("Enter both the assignee name and email address.");
+        }
+        if (!normalizedEmail.isEmpty()
+                && !normalizedEmail.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            throw new IllegalArgumentException("Enter a valid assignee email address.");
+        }
+        assigneeName = normalizedName;
+        assigneeEmail = normalizedEmail;
+    }
     public void setSortOrder(int value) { sortOrder = value; }
 
     ChecklistItem copy() {
-        return new ChecklistItem(id, title, category, done, dueOffsetDays, dueTime, notes, sortOrder);
+        ChecklistItem copy = new ChecklistItem(id, title, category, done, dueOffsetDays,
+                dueTime, notes, sortOrder);
+        copy.setAssignee(assigneeName(), assigneeEmail());
+        return copy;
     }
 }

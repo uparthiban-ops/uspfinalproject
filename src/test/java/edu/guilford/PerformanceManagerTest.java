@@ -2,6 +2,7 @@ package edu.guilford;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -34,6 +35,26 @@ class PerformanceManagerTest {
     }
 
     @Test
+    void checklistDeadlineCanBeEditedAndRemainsRelativeToEventDate() {
+        ChecklistItem item = new ChecklistItem("Fit costume", ChecklistCategory.COSTUME, -30, 0);
+        LocalDate eventDate = LocalDate.of(2026, 9, 1);
+        LocalDate editedDeadline = LocalDate.of(2026, 8, 15);
+        item.setDueDate(eventDate, editedDeadline);
+        assertEquals(editedDeadline, item.dueDate(eventDate));
+        assertEquals(editedDeadline.plusDays(10), item.dueDate(eventDate.plusDays(10)));
+    }
+
+    @Test
+    void taskAssigneeRequiresNameAndValidEmailTogether() {
+        ChecklistItem item = new ChecklistItem("Fit costume", ChecklistCategory.COSTUME, -30, 0);
+        assertThrows(IllegalArgumentException.class, () -> item.setAssignee("Guru", ""));
+        assertThrows(IllegalArgumentException.class, () -> item.setAssignee("Guru", "not-an-email"));
+        item.setAssignee("Guru", "guru@example.com");
+        assertEquals("Guru", item.assigneeName());
+        assertEquals("guru@example.com", item.assigneeEmail());
+    }
+
+    @Test
     void eventChecklistAndTemplateAreIndependent() {
         PerformanceManager manager = new PerformanceManager();
         ChecklistTemplate template = manager.template(PerformanceEventType.CLASS_SHOW);
@@ -44,6 +65,17 @@ class PerformanceManagerTest {
         assertEquals(originalTitle, event.checklist().get(0).title());
         event.checklist().get(0).setTitle("Event-only change");
         assertNotEquals("Event-only change", template.items().get(0).title());
+    }
+
+    @Test
+    void completedChecklistItemsSortAfterOpenItems() {
+        PerformanceEvent event = new PerformanceManager().createEvent("Recital",
+                PerformanceEventType.RECITAL, LocalDate.of(2026, 9, 1),
+                null, null, "", "");
+        ChecklistItem first = event.checklist().get(0);
+        first.setDone(true);
+        assertTrue(event.checklist().get(event.checklist().size() - 1).isDone());
+        assertEquals(first.id(), event.checklist().get(event.checklist().size() - 1).id());
     }
 
     @Test
@@ -117,11 +149,14 @@ class PerformanceManagerTest {
         manager.template(PerformanceEventType.CLASS_SHOW).items().get(0).setDueOffsetDays(-20);
         PerformanceEvent event = manager.createEvent("Show", PerformanceEventType.CLASS_SHOW,
                 LocalDate.of(2027, 1, 12), null, LocalTime.NOON, "Studio", "Bring props");
+        event.checklist().get(0).setAssignee("Guru", "guru@example.com");
         Path store = directory.resolve("performance.bin");
         PerformanceStore.save(store, manager);
         PerformanceManager loaded = PerformanceStore.load(store);
         assertEquals(1, loaded.events().size());
         assertEquals("Bring props", loaded.events().get(0).notes());
+        assertEquals("Guru", loaded.events().get(0).checklist().get(0).assigneeName());
+        assertEquals("guru@example.com", loaded.events().get(0).checklist().get(0).assigneeEmail());
         assertEquals(-20, loaded.template(PerformanceEventType.CLASS_SHOW).items().get(0).dueOffsetDays());
     }
 }

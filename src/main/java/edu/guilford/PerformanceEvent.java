@@ -50,7 +50,8 @@ public final class PerformanceEvent implements Serializable {
     public String notes() { return notes; }
     public PerformanceStatus status() { return status; }
     public List<ChecklistItem> checklist() {
-        return checklist.stream().sorted(Comparator.comparingInt(ChecklistItem::sortOrder)).toList();
+        return checklist.stream().sorted(Comparator.comparing(ChecklistItem::isDone)
+                .thenComparingInt(ChecklistItem::sortOrder)).toList();
     }
     public List<PerformanceCostume> costumes() { return List.copyOf(costumes); }
     public List<JewelryItem> jewelry() { return List.copyOf(jewelry); }

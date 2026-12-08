@@ -131,7 +131,7 @@ public final class PracticePlannerFrame extends JFrame {
         JButton addRecurring = new JButton("Add Recurring Practice");
         addRecurring.addActionListener(event -> addRecurringPractice());
         JButton performance = new JButton("Performance Planner");
-        performance.addActionListener(event -> new PerformancePlannerFrame(performanceManager).setVisible(true));
+        performance.addActionListener(event -> openPerformancePlanner(null));
         actions.add(adavuLibrary);
         actions.add(addPractice);
         actions.add(addRecurring);
@@ -151,6 +151,13 @@ public final class PracticePlannerFrame extends JFrame {
                 BorderFactory.createLineBorder(GOLD, 1),
                 BorderFactory.createEmptyBorder(5, 8, 5, 5)));
         calendarContainer.add(calendarPanel, BorderLayout.CENTER);
+        JLabel calendarLegend = new JLabel(
+                "Practice: daily practice  ·  SHOW: performance  ·  DUE: performance checklist",
+                SwingConstants.CENTER);
+        calendarLegend.setForeground(CREAM);
+        calendarLegend.setFont(SMALL_SERIF_FONT);
+        calendarLegend.setBorder(BorderFactory.createEmptyBorder(5, 2, 5, 2));
+        calendarContainer.add(calendarLegend, BorderLayout.SOUTH);
         calendarContainer.setPreferredSize(new Dimension(740, 600));
 
         JPanel checklistContainer = new JPanel(new BorderLayout(4, 4));
@@ -230,9 +237,11 @@ public final class PracticePlannerFrame extends JFrame {
         private final JComboBox<String> jatiField = new JComboBox<>(
                 new String[]{"Tisra Jati (3)", "Chatusra Jati (4)", "Khanda Jati (5)",
                         "Misra Jati (7)", "Sankirna Jati (9)"});
+        private final JComboBox<AudioMode> audioModeField = new JComboBox<>(AudioMode.values());
         private final JSpinner bpmField = new JSpinner(new SpinnerNumberModel(60, 30, 240, 1));
         private final JSpinner cycleBeatsField = new JSpinner(new SpinnerNumberModel(8, 1, 32, 1));
         private final JCheckBox loopField = new JCheckBox("Loop cycle", true);
+        private final JCheckBox showBeatTextField = new JCheckBox("Show current beat text", true);
         private final JLabel beatLabel = new JLabel("Ready", SwingConstants.CENTER);
         private final JLabel cycleLabel = new JLabel("Cycle: 0 / 8", SwingConstants.CENTER);
         private final JLabel syllableLabel = new JLabel("Nadai: Ta - Ka - Di - Mi", SwingConstants.CENTER);
@@ -247,6 +256,7 @@ public final class PracticePlannerFrame extends JFrame {
         private transient Clip knockClip;
         private transient Clip subTickClip;
         private transient Clip subAccentClip;
+        private transient Clip jathiClip;
         private volatile boolean running;
         private transient Thread audioThread;
         private long playbackStartNanos;
@@ -264,7 +274,7 @@ public final class PracticePlannerFrame extends JFrame {
             title.setFont(new Font("Palatino Linotype", Font.BOLD, 20));
             title.setForeground(GOLD);
 
-            JPanel controls = new JPanel(new GridLayout(2, 5, 8, 6));
+            JPanel controls = new JPanel(new GridLayout(2, 6, 8, 6));
             controls.setOpaque(false);
             addControl(controls, "Tempo (BPM)", bpmField);
             addControl(controls, "Tala", talaField);
@@ -272,10 +282,11 @@ public final class PracticePlannerFrame extends JFrame {
             addControl(controls, "Jati (accent group)", jatiField);
             addControl(controls, "Nadai (subdivision)", nadaiField);
             addControl(controls, "Kalam", kalamField);
+            addControl(controls, "Sound mode", audioModeField);
             controls.add(loopField);
             controls.add(startButton);
             controls.add(stopButton);
-            controls.add(new JLabel());
+            controls.add(showBeatTextField);
 
             JPanel visual = new JPanel(new BorderLayout(6, 8));
             visual.setOpaque(false);
@@ -314,6 +325,7 @@ public final class PracticePlannerFrame extends JFrame {
             nadaiField.addActionListener(event -> settingsChanged());
             kalamField.addActionListener(event -> settingsChanged());
             jatiField.addActionListener(event -> settingsChanged());
+            audioModeField.addActionListener(event -> settingsChanged());
             talaField.addActionListener(event -> talaChanged());
             cycleBeatsField.addChangeListener(event -> {
                 if (!updatingTalaControls) {
@@ -326,10 +338,18 @@ public final class PracticePlannerFrame extends JFrame {
             loopField.addActionListener(event -> settingsChanged());
             loopField.setOpaque(false);
             loopField.setForeground(CREAM);
+            showBeatTextField.addActionListener(event ->
+                    beatLabel.setVisible(showBeatTextField.isSelected()));
+            showBeatTextField.setOpaque(false);
+            showBeatTextField.setForeground(CREAM);
+            showBeatTextField.getAccessibleContext().setAccessibleName("Show current beat text");
             styleTrainerCombo(talaField);
             styleTrainerCombo(jatiField);
             styleTrainerCombo(nadaiField);
             styleTrainerCombo(kalamField);
+            styleTrainerCombo(audioModeField);
+            audioModeField.setToolTipText("Choose combined sounds or hear only Talam, Jathi, or Nadai.");
+            audioModeField.getAccessibleContext().setAccessibleName("Metronome sound mode");
             bpmField.setBackground(CREAM);
             bpmField.setForeground(DEEP_BURGUNDY);
             cycleBeatsField.setBackground(CREAM);
@@ -377,6 +397,7 @@ public final class PracticePlannerFrame extends JFrame {
                 knockClip = createSoundClip(520, 70, 5500);
                 subTickClip = createSoundClip(820, 28, 3000);
                 subAccentClip = createSoundClip(940, 34, 5000);
+                jathiClip = createSoundClip(680, 55, 6500);
                 audioStatus.setText("Audio ready");
             } catch (LineUnavailableException | IllegalArgumentException e) {
                 closeClips();
@@ -473,7 +494,8 @@ public final class PracticePlannerFrame extends JFrame {
             }
             return new SchedulerSettings((Integer) bpmField.getValue(), beatsPerCycle,
                     selectedNadaiPulses(), selectedKalamMultiplier(), selectedJatiCount(),
-                    selectedNadaiName(), selectedSolkattu(), gestures, loopField.isSelected());
+                    selectedNadaiName(), selectedSolkattu(), gestures,
+                    (AudioMode) audioModeField.getSelectedItem(), loopField.isSelected());
         }
 
         private void updateBeatIndicators() {
@@ -541,11 +563,27 @@ public final class PracticePlannerFrame extends JFrame {
                     }
 
                     int cycleBeat = (int) (absoluteBeat % settings.beatsPerCycle());
-                    if (subPulseIndex == 0) {
-                        playTalaGesture(cycleBeat, settings.gestures());
-                    } else {
-                        int nadaiPulse = subPulseIndex % settings.nadaiPulses();
-                        playSubPulse(isNadaiAccent(nadaiPulse, settings.nadaiPulses()));
+                    switch (settings.audioMode()) {
+                        case COMBINED -> {
+                            if (subPulseIndex == 0) {
+                                playTalaGesture(cycleBeat, settings.gestures());
+                            } else {
+                                int nadaiPulse = subPulseIndex % settings.nadaiPulses();
+                                playSubPulse(isNadaiAccent(nadaiPulse, settings.nadaiPulses()));
+                            }
+                        }
+                        case TALA_ONLY -> {
+                            if (subPulseIndex == 0) playTalaGesture(cycleBeat, settings.gestures());
+                        }
+                        case JATHI_ONLY -> {
+                            if (subPulseIndex == 0 && cycleBeat % settings.jatiCount() == 0) {
+                                playClip(jathiClip);
+                            }
+                        }
+                        case NADAI_ONLY -> {
+                            int nadaiPulse = subPulseIndex % settings.nadaiPulses();
+                            playSubPulse(isNadaiAccent(nadaiPulse, settings.nadaiPulses()));
+                        }
                     }
 
                     boolean lastPulse = cycleBeat == settings.beatsPerCycle() - 1
@@ -716,11 +754,13 @@ public final class PracticePlannerFrame extends JFrame {
             closeClip(knockClip);
             closeClip(subTickClip);
             closeClip(subAccentClip);
+            closeClip(jathiClip);
             samamClip = null;
             clapClip = null;
             knockClip = null;
             subTickClip = null;
             subAccentClip = null;
+            jathiClip = null;
         }
 
         private void closeClip(Clip clip) {
@@ -737,7 +777,21 @@ public final class PracticePlannerFrame extends JFrame {
         private record SchedulerSettings(int bpm, int beatsPerCycle, int nadaiPulses,
                                          int kalamMultiplier, int jatiCount,
                                          String nadaiName, String solkattu,
-                                         TalaGesture[] gestures, boolean loop) {
+                                         TalaGesture[] gestures, AudioMode audioMode, boolean loop) {
+        }
+
+        private enum AudioMode {
+            COMBINED("Combined (Talam + Nadai)"),
+            TALA_ONLY("Talam only"),
+            JATHI_ONLY("Jathi only"),
+            NADAI_ONLY("Nadai only");
+
+            private final String label;
+
+            AudioMode(String label) { this.label = label; }
+
+            @Override
+            public String toString() { return label; }
         }
 
         private enum TalaGesture {
@@ -827,7 +881,7 @@ public final class PracticePlannerFrame extends JFrame {
     }
 
     private void rebuildChecklist() {
-        selectedDateLabel.setText("<html><center>Practice checklist<br>"
+        selectedDateLabel.setText("<html><center>Practice &amp; performance<br>"
                 + selectedDate + " (" + selectedDate.getDayOfWeek() + ")</center></html>");
         checklistPanel.removeAll();
         List<PracticeItem> items = planner.itemsOn(selectedDate);
@@ -871,15 +925,24 @@ public final class PracticePlannerFrame extends JFrame {
                 String kind = entry.type() == PerformanceCalendarEntry.EntryType.PERFORMANCE
                         ? "SHOW" : entry.overdue() ? "OVERDUE" : "DUE";
                 String state = entry.completed() ? " · complete" : "";
-                JLabel item = new JLabel(kind + " · " + entry.title() + state);
-                item.setForeground(entry.overdue() ? SOFT_GOLD : CREAM);
-                item.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 4));
-                item.setToolTipText("Open Performance Planner to edit this item.");
+                JButton item = new JButton(kind + " · " + entry.title() + state);
+                item.setAlignmentX(LEFT_ALIGNMENT);
+                item.setHorizontalAlignment(SwingConstants.LEFT);
+                item.setToolTipText("Open this item in the Performance Planner.");
+                item.addActionListener(action -> openPerformancePlanner(entry.eventId()));
                 checklistPanel.add(item);
             }
         }
         checklistPanel.revalidate();
         checklistPanel.repaint();
+    }
+
+    private void openPerformancePlanner(String eventId) {
+        new PerformancePlannerFrame(this, performanceManager, eventId).setVisible(true);
+    }
+
+    void refreshPerformanceCalendar() {
+        refreshSafely();
     }
 
     private void updateProgress() {
@@ -1259,6 +1322,15 @@ public final class PracticePlannerFrame extends JFrame {
         dialog.setLocationRelativeTo(this);
         ThalamTrainerPanel trainer = new ThalamTrainerPanel(item.title());
         dialog.add(trainer, BorderLayout.CENTER);
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        navigation.setBackground(DEEP_BURGUNDY);
+        JButton backToCalendar = new JButton("Back to practice calendar");
+        backToCalendar.setBackground(LIGHT_BURGUNDY);
+        backToCalendar.setForeground(GOLD);
+        backToCalendar.setToolTipText("Close the metronome and return to the calendar.");
+        backToCalendar.addActionListener(event -> dialog.dispose());
+        navigation.add(backToCalendar);
+        dialog.add(navigation, BorderLayout.SOUTH);
         try {
             dialog.setVisible(true);
         } finally {

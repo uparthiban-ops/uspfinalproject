@@ -2,10 +2,13 @@ package edu.guilford;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -14,13 +17,15 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListModel;
+import javax.swing.DefaultListSelectionModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -51,9 +56,13 @@ public final class PerformancePlannerFrame extends JFrame {
     private static final Path DATA_FILE = Path.of("performance-planner-data.bin");
     private static final Path MUSIC_DIRECTORY = Path.of("performance-music");
 
+    private final PracticePlannerFrame calendarWindow;
     private final PerformanceManager manager;
     private final DefaultListModel<PerformanceEvent> eventsModel = new DefaultListModel<>();
     private final JList<PerformanceEvent> eventsList = new JList<>(eventsModel);
+    private final DefaultListModel<PerformanceEvent> reflectionsModel = new DefaultListModel<>();
+    private final JList<PerformanceEvent> reflectionsList = new JList<>(reflectionsModel);
+    private final JPanel savedReflectionDetails = new JPanel(new BorderLayout(8, 8));
     private final JPanel eventDetails = new JPanel(new BorderLayout(8, 8));
     private final JTabbedPane pages = new JTabbedPane();
     private final JComboBox<PerformanceEvent> dayOfEvent = new JComboBox<>();
@@ -65,25 +74,56 @@ public final class PerformancePlannerFrame extends JFrame {
     private final JLabel calendarMonthLabel = new JLabel("", JLabel.CENTER);
     private YearMonth calendarMonth = YearMonth.now();
     private String selectedEventId;
+    private String selectedReflectionEventId;
+    private int selectedEventTab;
+    private boolean refreshingEventSelection;
+    private boolean refreshingReflections;
     private final Timer countdownTimer;
 
     public PerformancePlannerFrame(PerformanceManager manager) {
+        this(null, manager, null);
+    }
+
+    public PerformancePlannerFrame(PracticePlannerFrame calendarWindow, PerformanceManager manager) {
+        this(calendarWindow, manager, null);
+    }
+
+    public PerformancePlannerFrame(PracticePlannerFrame calendarWindow, PerformanceManager manager,
+                                   String initialEventId) {
         super("Performance Planner");
+        this.calendarWindow = calendarWindow;
         this.manager = manager;
+        this.selectedEventId = initialEventId;
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setMinimumSize(new Dimension(480, 520));
         setSize(1100, 760);
         setLocationRelativeTo(null);
-        setContentPane(pages);
+        JPanel window = new JPanel(new BorderLayout());
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JButton back = button("Back to practice calendar", this::returnToCalendar);
+        navigation.add(back);
+        navigation.add(new JLabel("Performance planner · shared calendar"));
+        window.add(navigation, BorderLayout.NORTH);
+        window.add(pages, BorderLayout.CENTER);
+        setContentPane(window);
         pages.addTab("Events", buildEventsPage());
         pages.addTab("Day-of", buildDayOfPage());
         pages.addTab("Calendar", buildCalendarPage());
         pages.addTab("Checklist templates", buildTemplatesPage());
+        pages.addTab("Saved reflections", buildSavedReflectionsPage());
         eventsList.addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting()) {
+            if (!event.getValueIsAdjusting() && !refreshingEventSelection) {
                 PerformanceEvent selected = eventsList.getSelectedValue();
                 selectedEventId = selected == null ? null : selected.id();
+                selectedEventTab = 0;
                 renderEventDetails();
+            }
+        });
+        reflectionsList.addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting() && !refreshingReflections) {
+                PerformanceEvent selected = reflectionsList.getSelectedValue();
+                selectedReflectionEventId = selected == null ? null : selected.id();
+                renderSavedReflection();
             }
         });
         templateType.addActionListener(event -> refreshTemplateItems());
@@ -96,6 +136,16 @@ public final class PerformancePlannerFrame extends JFrame {
             }
         });
         refreshAll();
+        applyTheme(window);
+    }
+
+    private void returnToCalendar() {
+        dispose();
+        if (calendarWindow != null) {
+            calendarWindow.setVisible(true);
+            calendarWindow.toFront();
+            calendarWindow.requestFocus();
+        }
     }
 
     private JPanel buildEventsPage() {
@@ -104,8 +154,12 @@ public final class PerformancePlannerFrame extends JFrame {
         eventPane.setBorder(BorderFactory.createTitledBorder("Performance events"));
         eventsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         eventsList.setCellRenderer((list, value, index, selected, focused) -> {
-            JLabel label = new JLabel("<html><b>" + escape(value.title()) + "</b><br>"
-                    + value.eventType() + " · " + value.date() + " · " + value.status() + "</html>");
+            String eventText = "<b>" + escape(value.title()) + "</b><br>"
+                    + value.eventType() + " · " + value.date() + " · " + value.status();
+            if (value.status() == PerformanceStatus.COMPLETED) {
+                eventText = "<strike>" + eventText + "</strike>";
+            }
+            JLabel label = new JLabel("<html>" + eventText + "</html>");
             label.setOpaque(true);
             label.setBackground(selected ? GOLD : BURGUNDY);
             label.setForeground(selected ? DEEP_BURGUNDY : CREAM);
@@ -159,7 +213,8 @@ public final class PerformancePlannerFrame extends JFrame {
         header.add(new JLabel("Event type:"));
         header.add(templateType);
         page.add(header, BorderLayout.NORTH);
-        templateList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        enableClickToToggleSelection(templateList);
+        templateList.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
         templateList.setCellRenderer((list, value, index, selected, focused) -> {
             JLabel label = new JLabel(value.dueOffsetDays() + " days · " + value.category()
                     + " · " + value.title());
@@ -172,40 +227,69 @@ public final class PerformancePlannerFrame extends JFrame {
         page.add(new JScrollPane(templateList), BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
         actions.add(button("Add item", this::addTemplateItem));
-        actions.add(button("Edit item", this::editTemplateItem));
-        actions.add(button("Remove item", this::removeTemplateItem));
+        actions.add(button("Edit selected item", this::editTemplateItem));
+        actions.add(button("Remove selected", this::removeTemplateItem));
         actions.add(button("Move up", () -> moveTemplateItem(-1)));
         actions.add(button("Move down", () -> moveTemplateItem(1)));
         page.add(actions, BorderLayout.SOUTH);
         return page;
     }
 
+    private JPanel buildSavedReflectionsPage() {
+        JPanel page = new JPanel(new BorderLayout(8, 8));
+        JPanel pastEvents = new JPanel(new BorderLayout(4, 4));
+        pastEvents.setBorder(BorderFactory.createTitledBorder("Completed performances"));
+        reflectionsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        reflectionsList.setCellRenderer((list, value, index, selected, focused) -> {
+            JLabel label = new JLabel("<html><b>" + escape(value.title()) + "</b><br>"
+                    + value.date() + " · " + value.eventType() + "</html>");
+            label.setOpaque(true);
+            label.setBackground(selected ? GOLD : BURGUNDY);
+            label.setForeground(selected ? DEEP_BURGUNDY : CREAM);
+            label.setBorder(BorderFactory.createEmptyBorder(7, 8, 7, 8));
+            return label;
+        });
+        pastEvents.add(new JScrollPane(reflectionsList), BorderLayout.CENTER);
+        pastEvents.setPreferredSize(new Dimension(260, 500));
+        page.add(pastEvents, BorderLayout.WEST);
+        page.add(savedReflectionDetails, BorderLayout.CENTER);
+        return page;
+    }
+
     private void refreshAll() {
-        String preserve = selectedEventId;
-        eventsModel.clear();
-        manager.events().stream().sorted(java.util.Comparator.comparing(PerformanceEvent::date)
-                .thenComparing(PerformanceEvent::title)).forEach(eventsModel::addElement);
-        if (preserve != null) {
-            for (int i = 0; i < eventsModel.size(); i++) {
-                if (eventsModel.get(i).id().equals(preserve)) {
-                    eventsList.setSelectedIndex(i);
-                    break;
+        refreshingEventSelection = true;
+        try {
+            eventsModel.clear();
+            manager.events().stream().sorted(java.util.Comparator
+                    .comparingInt((PerformanceEvent event) ->
+                            event.status() == PerformanceStatus.UPCOMING ? 0 : 1)
+                    .thenComparing(PerformanceEvent::date)
+                    .thenComparing(PerformanceEvent::title)).forEach(eventsModel::addElement);
+            int selectedIndex = -1;
+            if (selectedEventId != null) {
+                for (int i = 0; i < eventsModel.size(); i++) {
+                    if (eventsModel.get(i).id().equals(selectedEventId)) {
+                        selectedIndex = i;
+                        break;
+                    }
                 }
             }
+            if (selectedIndex < 0 && !eventsModel.isEmpty()) selectedIndex = 0;
+            if (selectedIndex >= 0) eventsList.setSelectedIndex(selectedIndex);
+            selectedEventId = eventsList.getSelectedValue() == null
+                    ? null : eventsList.getSelectedValue().id();
+        } finally {
+            refreshingEventSelection = false;
         }
-        if (eventsList.getSelectedIndex() < 0 && !eventsModel.isEmpty()) eventsList.setSelectedIndex(0);
         refreshDayOfEvents();
         refreshTemplateItems();
         renderEventDetails();
+        refreshSavedReflections();
         renderCalendar();
         applyTheme(pages);
     }
 
     private void renderEventDetails() {
-        int selectedTab = 0;
-        java.awt.Component currentDetails = ((BorderLayout) eventDetails.getLayout())
-                .getLayoutComponent(BorderLayout.CENTER);
-        if (currentDetails instanceof JTabbedPane currentTabs) selectedTab = currentTabs.getSelectedIndex();
         eventDetails.removeAll();
         PerformanceEvent event = selectedEvent();
         if (event == null) {
@@ -234,13 +318,61 @@ public final class PerformancePlannerFrame extends JFrame {
         tabs.addTab("Checklist", buildChecklistPanel(event));
         tabs.addTab("Costumes & jewelry", buildCostumesJewelryPanel(event));
         tabs.addTab("Margam / running order", buildMargamPanel(event));
-        tabs.addTab("Music & logistics", buildMusicLogisticsPanel(event));
+        tabs.addTab("Logistics", buildLogisticsPanel(event));
         tabs.addTab("Reflection", buildReflectionPanel(event));
-        tabs.setSelectedIndex(Math.min(selectedTab, tabs.getTabCount() - 1));
+        tabs.addChangeListener(change -> {
+            if (tabs.getSelectedIndex() >= 0) selectedEventTab = tabs.getSelectedIndex();
+        });
+        tabs.setSelectedIndex(Math.min(selectedEventTab, tabs.getTabCount() - 1));
         eventDetails.add(tabs, BorderLayout.CENTER);
         eventDetails.revalidate();
         eventDetails.repaint();
         applyTheme(eventDetails);
+    }
+
+    private void refreshSavedReflections() {
+        refreshingReflections = true;
+        try {
+            reflectionsModel.clear();
+            manager.events().stream()
+                    .filter(event -> event.status() == PerformanceStatus.COMPLETED)
+                    .sorted(java.util.Comparator.comparing(PerformanceEvent::date).reversed()
+                            .thenComparing(PerformanceEvent::title))
+                    .forEach(reflectionsModel::addElement);
+            int selectedIndex = -1;
+            if (selectedReflectionEventId != null) {
+                for (int i = 0; i < reflectionsModel.size(); i++) {
+                    if (reflectionsModel.get(i).id().equals(selectedReflectionEventId)) {
+                        selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+            if (selectedIndex < 0 && !reflectionsModel.isEmpty()) selectedIndex = 0;
+            if (selectedIndex >= 0) reflectionsList.setSelectedIndex(selectedIndex);
+            PerformanceEvent selected = reflectionsList.getSelectedValue();
+            selectedReflectionEventId = selected == null ? null : selected.id();
+        } finally {
+            refreshingReflections = false;
+        }
+        renderSavedReflection();
+    }
+
+    private void renderSavedReflection() {
+        savedReflectionDetails.removeAll();
+        PerformanceEvent event = manager.events().stream()
+                .filter(candidate -> candidate.id().equals(selectedReflectionEventId)
+                        && candidate.status() == PerformanceStatus.COMPLETED)
+                .findFirst().orElse(null);
+        if (event == null) {
+            savedReflectionDetails.add(new JLabel("Completed performances with saved reflections will appear here.",
+                    JLabel.CENTER), BorderLayout.CENTER);
+        } else {
+            savedReflectionDetails.add(buildReflectionPanel(event), BorderLayout.CENTER);
+        }
+        savedReflectionDetails.revalidate();
+        savedReflectionDetails.repaint();
+        applyTheme(savedReflectionDetails);
     }
 
     private JPanel buildEventInfoPanel(PerformanceEvent event) {
@@ -280,10 +412,13 @@ public final class PerformancePlannerFrame extends JFrame {
         DefaultListModel<ChecklistItem> model = new DefaultListModel<>();
         event.checklist().forEach(model::addElement);
         JList<ChecklistItem> list = new JList<>(model);
+        enableClickToToggleSelection(list);
+        list.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
         list.setCellRenderer((items, item, index, selected, focused) -> {
             String check = item.isDone() ? "✓" : "○";
+            String assignee = item.assigneeName().isBlank() ? "" : " · Assigned: " + item.assigneeName();
             JLabel label = new JLabel(check + "  " + item.dueDate(event.date()) + " · "
-                    + item.category() + " · " + item.title());
+                    + item.category() + " · " + item.title() + assignee);
             label.setOpaque(true);
             label.setBackground(selected ? GOLD : BURGUNDY);
             label.setForeground(selected ? DEEP_BURGUNDY : item.isDone() ? Color.LIGHT_GRAY : CREAM);
@@ -293,56 +428,135 @@ public final class PerformancePlannerFrame extends JFrame {
         panel.add(new JScrollPane(list), BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
         actions.add(button("Add", () -> { editChecklistItem(event, null); }));
-        actions.add(button("Toggle done", () -> {
-            ChecklistItem item = list.getSelectedValue();
-            if (item != null) { item.setDone(!item.isDone()); persistAndRefresh(); }
-        }));
-        actions.add(button("Edit", () -> editChecklistItem(event, list.getSelectedValue())));
-        actions.add(button("Remove", () -> {
-            ChecklistItem item = list.getSelectedValue();
-            if (item != null) { event.removeChecklistItem(item.id()); persistAndRefresh(); }
+        actions.add(button("Mark selected done", () ->
+                setSelectedChecklistDone(list.getSelectedValuesList(), true)));
+        actions.add(button("Mark selected not done", () ->
+                setSelectedChecklistDone(list.getSelectedValuesList(), false)));
+        actions.add(button("Edit first selected", () -> editChecklistItem(event, list.getSelectedValue())));
+        actions.add(button("Draft email", () -> draftTaskEmails(event, list.getSelectedValuesList())));
+        actions.add(button("Remove selected", () -> {
+            List<ChecklistItem> selected = list.getSelectedValuesList();
+            if (!selected.isEmpty()) {
+                selected.forEach(item -> event.removeChecklistItem(item.id()));
+                persistAndRefresh();
+            }
         }));
         panel.add(actions, BorderLayout.SOUTH);
         list.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("SPACE"), "toggle");
         list.getActionMap().put("toggle", new javax.swing.AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent action) {
-                ChecklistItem item = list.getSelectedValue();
-                if (item != null) { item.setDone(!item.isDone()); persistAndRefresh(); }
+                List<ChecklistItem> selected = list.getSelectedValuesList();
+                if (!selected.isEmpty()) {
+                    selected.forEach(item -> item.setDone(!item.isDone()));
+                    persistAndRefresh();
+                }
             }
         });
         return panel;
+    }
+
+    private void setSelectedChecklistDone(List<ChecklistItem> selected, boolean done) {
+        if (selected.isEmpty()) return;
+        selected.forEach(item -> item.setDone(done));
+        persistAndRefresh();
+    }
+
+    private void draftTaskEmails(PerformanceEvent event, List<ChecklistItem> selected) {
+        if (selected.isEmpty()) {
+            error("Select at least one checklist task to draft an email.");
+            return;
+        }
+        List<String> unassigned = selected.stream().filter(item -> item.assigneeEmail().isBlank())
+                .map(ChecklistItem::title).toList();
+        if (!unassigned.isEmpty()) {
+            error("Assign a name and email address to each selected task first:\n"
+                    + String.join("\n", unassigned));
+            return;
+        }
+        Map<String, List<ChecklistItem>> tasksByEmail = new LinkedHashMap<>();
+        for (ChecklistItem item : selected) {
+            tasksByEmail.computeIfAbsent(item.assigneeEmail().toLowerCase(Locale.ROOT),
+                    ignored -> new ArrayList<>()).add(item);
+        }
+        String confirmation = "Open " + tasksByEmail.size() + " email draft"
+                + (tasksByEmail.size() == 1 ? "" : "s") + " in your mail app?";
+        if (JOptionPane.showConfirmDialog(this, confirmation, "Draft task emails",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.MAIL)) {
+            error("This computer has no supported default mail app. Set up a mail app and try again.");
+            return;
+        }
+        for (List<ChecklistItem> tasks : tasksByEmail.values()) {
+            ChecklistItem first = tasks.get(0);
+            StringBuilder body = new StringBuilder("Hello ")
+                    .append(first.assigneeName().isBlank() ? "there" : first.assigneeName())
+                    .append(",\r\n\r\nYou have been assigned these tasks for ")
+                    .append(event.title()).append(" (").append(event.eventType()).append(").\r\n")
+                    .append("Performance date: ").append(event.date()).append("\r\n");
+            if (!event.venue().isBlank()) body.append("Venue: ").append(event.venue()).append("\r\n");
+            body.append("\r\n");
+            for (ChecklistItem item : tasks) {
+                body.append("- ").append(item.title()).append(" — due ")
+                        .append(item.dueDate(event.date()));
+                if (item.dueTime() != null) body.append(" at ").append(item.dueTime());
+                body.append("\r\n");
+                if (!item.notes().isBlank()) body.append("  Notes: ").append(item.notes()).append("\r\n");
+            }
+            body.append("\r\nPlease let me know if you have any questions.\r\n");
+            String subject = "Performance tasks: " + event.title();
+            String mailto = "mailto:" + first.assigneeEmail().replace("%", "%25") + "?subject="
+                    + encodeMailValue(subject) + "&body=" + encodeMailValue(body.toString());
+            try {
+                Desktop.getDesktop().mail(URI.create(mailto));
+            } catch (IOException | IllegalArgumentException | UnsupportedOperationException
+                     | SecurityException ex) {
+                error("Could not open the email draft for " + first.assigneeEmail() + ": " + ex.getMessage());
+                return;
+            }
+        }
+    }
+
+    private String encodeMailValue(String value) {
+        return URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private void editChecklistItem(PerformanceEvent event, ChecklistItem existing) {
         JTextField title = new JTextField(existing == null ? "" : existing.title());
         JComboBox<ChecklistCategory> category = new JComboBox<>(ChecklistCategory.values());
         if (existing != null) category.setSelectedItem(existing.category());
-        JSpinner offset = new JSpinner(new SpinnerNumberModel(existing == null ? 0
-                : existing.dueOffsetDays(), -3650, 3650, 1));
+        JTextField dueDate = new JTextField(existing == null ? event.date().toString()
+                : existing.dueDate(event.date()).toString());
         JTextField time = new JTextField(existing == null || existing.dueTime() == null
                 ? "" : existing.dueTime().toString());
+        JTextField assigneeName = new JTextField(existing == null ? "" : existing.assigneeName());
+        JTextField assigneeEmail = new JTextField(existing == null ? "" : existing.assigneeEmail());
         JTextArea notes = new JTextArea(existing == null ? "" : existing.notes(), 3, 22);
-        JPanel fields = form(new String[]{"Title", "Category", "Due offset days", "Due time (optional)", "Notes"},
-                title, category, offset, time, new JScrollPane(notes));
+        JPanel fields = form(new String[]{"Title", "Category", "Due date (YYYY-MM-DD)",
+                "Due time (optional)", "Assignee name", "Assignee email", "Notes"},
+                title, category, dueDate, time, assigneeName, assigneeEmail, new JScrollPane(notes));
         if (JOptionPane.showConfirmDialog(this, fields, existing == null ? "Add checklist item" : "Edit checklist item",
                 JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
         try {
             if (existing == null) {
                 ChecklistItem item = new ChecklistItem(title.getText(), (ChecklistCategory) category.getSelectedItem(),
-                        (Integer) offset.getValue(), event.checklist().size());
+                        0, event.checklist().size());
+                item.setDueDate(event.date(), LocalDate.parse(dueDate.getText().trim()));
                 item.setDueTime(parseOptionalTime(time.getText()));
+                item.setAssignee(assigneeName.getText(), assigneeEmail.getText());
                 item.setNotes(notes.getText());
                 event.addChecklistItem(item);
             } else {
                 existing.setTitle(title.getText());
                 existing.setCategory((ChecklistCategory) category.getSelectedItem());
-                existing.setDueOffsetDays((Integer) offset.getValue());
+                existing.setDueDate(event.date(), LocalDate.parse(dueDate.getText().trim()));
                 existing.setDueTime(parseOptionalTime(time.getText()));
+                existing.setAssignee(assigneeName.getText(), assigneeEmail.getText());
                 existing.setNotes(notes.getText());
             }
             persistAndRefresh();
         } catch (IllegalArgumentException | DateTimeParseException ex) {
-            error("Enter a title and a valid optional time (HH:MM). " + ex.getMessage());
+            error("Enter a title, valid due date/time, and both assignee name and email (or leave both blank). "
+                    + ex.getMessage());
         }
     }
 
@@ -351,6 +565,8 @@ public final class PerformancePlannerFrame extends JFrame {
         DefaultListModel<PerformanceCostume> costumes = new DefaultListModel<>();
         event.costumes().forEach(costumes::addElement);
         JList<PerformanceCostume> costumeList = new JList<>(costumes);
+        enableClickToToggleSelection(costumeList);
+        costumeList.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
         costumeList.setCellRenderer((list, costume, index, selected, focused) -> {
             JLabel label = new JLabel(costume.name() + " · " + costume.pieces().size() + " pieces · "
                     + costume.pieces().stream().filter(PerformanceCostume.CostumePiece::isPacked).count() + " packed");
@@ -362,18 +578,23 @@ public final class PerformancePlannerFrame extends JFrame {
                 + event.totalCostumePieces() + " pieces · " + event.packedCostumePieces()
                 + "/" + event.totalCostumePieces() + " packed");
         costumePanel.add(new JScrollPane(costumeList), BorderLayout.CENTER);
-        JPanel costumeActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel costumeActions = new JPanel(new GridLayout(0, 2, 4, 4));
         costumeActions.add(button("Add", () -> addCostume(event)));
         costumeActions.add(button("Edit pieces / worn pieces", () -> editCostume(event, costumeList.getSelectedValue())));
-        costumeActions.add(button("Remove", () -> {
-            PerformanceCostume selected = costumeList.getSelectedValue();
-            if (selected != null) { event.removeCostume(selected.id()); persistAndRefresh(); }
+        costumeActions.add(button("Remove selected", () -> {
+            List<PerformanceCostume> selected = costumeList.getSelectedValuesList();
+            if (!selected.isEmpty()) {
+                selected.forEach(costume -> event.removeCostume(costume.id()));
+                persistAndRefresh();
+            }
         }));
         costumePanel.add(costumeActions, BorderLayout.SOUTH);
 
         DefaultListModel<JewelryItem> jewelryModel = new DefaultListModel<>();
         event.jewelry().forEach(jewelryModel::addElement);
         JList<JewelryItem> jewelryList = new JList<>(jewelryModel);
+        enableClickToToggleSelection(jewelryList);
+        jewelryList.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
         jewelryList.setCellRenderer((list, item, index, selected, focused) -> {
             JLabel label = new JLabel((item.isPacked() ? "✓ " : "○ ") + item.name() + " ×" + item.quantity()
                     + (item.notes().isBlank() ? "" : " · " + item.notes()));
@@ -383,17 +604,28 @@ public final class PerformancePlannerFrame extends JFrame {
         });
         JPanel jewelryPanel = titled("Jewelry");
         jewelryPanel.add(new JScrollPane(jewelryList), BorderLayout.CENTER);
-        JPanel jewelryActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel jewelryActions = new JPanel(new GridLayout(0, 2, 4, 4));
         jewelryActions.add(button("Add", () -> editJewelry(event, null)));
         jewelryActions.add(button("Edit / packed", () -> editJewelry(event, jewelryList.getSelectedValue())));
-        jewelryActions.add(button("Remove", () -> {
-            JewelryItem selected = jewelryList.getSelectedValue();
-            if (selected != null) { event.removeJewelry(selected.id()); persistAndRefresh(); }
+        jewelryActions.add(button("Mark packed", () -> setJewelryPacked(jewelryList.getSelectedValuesList(), true)));
+        jewelryActions.add(button("Mark unpacked", () -> setJewelryPacked(jewelryList.getSelectedValuesList(), false)));
+        jewelryActions.add(button("Remove selected", () -> {
+            List<JewelryItem> selected = jewelryList.getSelectedValuesList();
+            if (!selected.isEmpty()) {
+                selected.forEach(item -> event.removeJewelry(item.id()));
+                persistAndRefresh();
+            }
         }));
         jewelryPanel.add(jewelryActions, BorderLayout.SOUTH);
         panel.add(costumePanel);
         panel.add(jewelryPanel);
         return panel;
+    }
+
+    private void setJewelryPacked(List<JewelryItem> selected, boolean packed) {
+        if (selected.isEmpty()) return;
+        selected.forEach(item -> item.setPacked(packed));
+        persistAndRefresh();
     }
 
     private void addCostume(PerformanceEvent event) {
@@ -410,10 +642,11 @@ public final class PerformancePlannerFrame extends JFrame {
         CostumeTableModel tableModel = new CostumeTableModel(costume.pieces());
         JTable table = new JTable(tableModel);
         table.setFillsViewportHeight(true);
+        table.setSelectionModel(new ClickToggleSelectionModel());
         DefaultListModel<MargamPiece> margamModel = new DefaultListModel<>();
         event.margamOrder().forEach(margamModel::addElement);
         JList<MargamPiece> margamList = new JList<>(margamModel);
-        margamList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        enableClickToToggleSelection(margamList);
         margamList.setCellRenderer((list, piece, index, selected, focused) -> {
             JLabel label = new JLabel(piece.name());
             label.setOpaque(true); label.setBackground(selected ? GOLD : BURGUNDY);
@@ -431,7 +664,7 @@ public final class PerformancePlannerFrame extends JFrame {
         piecePanel.add(new JScrollPane(table), BorderLayout.CENTER);
         JPanel pieceActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
         pieceActions.add(button("Add piece", () -> tableModel.addPiece()));
-        pieceActions.add(button("Remove selected piece", () -> tableModel.removePiece(table.getSelectedRow())));
+        pieceActions.add(button("Remove selected pieces", () -> tableModel.removePieces(table.getSelectedRows())));
         piecePanel.add(pieceActions, BorderLayout.SOUTH);
         JPanel wornPanel = new JPanel(new BorderLayout());
         wornPanel.setBorder(BorderFactory.createTitledBorder("Worn for margam items"));
@@ -469,9 +702,12 @@ public final class PerformancePlannerFrame extends JFrame {
 
     private JPanel buildMargamPanel(PerformanceEvent event) {
         JPanel panel = new JPanel(new BorderLayout(6, 6));
+        JPanel runningOrderPanel = new JPanel(new BorderLayout(6, 6));
         DefaultListModel<MargamPiece> model = new DefaultListModel<>();
         event.margamOrder().forEach(model::addElement);
         JList<MargamPiece> list = new JList<>(model);
+        enableClickToToggleSelection(list);
+        list.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
         list.setCellRenderer((values, piece, index, selected, focused) -> {
             String costume = event.costumes().stream().filter(value -> value.id().equals(piece.costumeId()))
                     .map(PerformanceCostume::name).findFirst().orElse("No costume");
@@ -482,18 +718,25 @@ public final class PerformancePlannerFrame extends JFrame {
             label.setForeground(selected ? DEEP_BURGUNDY : CREAM); label.setBorder(BorderFactory.createEmptyBorder(5, 6, 5, 6));
             return label;
         });
-        panel.add(new JScrollPane(list), BorderLayout.CENTER);
+        runningOrderPanel.add(new JScrollPane(list), BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
         actions.add(button("Add piece", () -> editMargamPiece(event, null)));
         actions.add(button("Edit selected", () -> editMargamPiece(event, list.getSelectedValue())));
         actions.add(button("Remove selected", () -> {
-            MargamPiece piece = list.getSelectedValue();
-            if (piece != null) { event.removeMargamPiece(piece.id()); persistAndRefresh(); }
+            List<MargamPiece> selected = list.getSelectedValuesList();
+            if (!selected.isEmpty()) {
+                selected.forEach(piece -> event.removeMargamPiece(piece.id()));
+                persistAndRefresh();
+            }
         }));
-        actions.add(button("Move up", () -> moveMargam(event, list.getSelectedValue(), -1)));
-        actions.add(button("Move down", () -> moveMargam(event, list.getSelectedValue(), 1)));
+        actions.add(button("Move up", () -> moveMargam(event, list.getSelectedValuesList(), -1)));
+        actions.add(button("Move down", () -> moveMargam(event, list.getSelectedValuesList(), 1)));
         actions.add(new JLabel("Estimated runtime: " + event.estimatedRuntime()));
-        panel.add(actions, BorderLayout.SOUTH);
+        runningOrderPanel.add(actions, BorderLayout.SOUTH);
+        panel.add(runningOrderPanel, BorderLayout.CENTER);
+        JPanel musicPanel = buildMusicBackupPanel(event);
+        musicPanel.setPreferredSize(new Dimension(500, 190));
+        panel.add(musicPanel, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -527,34 +770,27 @@ public final class PerformancePlannerFrame extends JFrame {
         } catch (IllegalArgumentException ex) { error(ex.getMessage()); }
     }
 
-    private void moveMargam(PerformanceEvent event, MargamPiece piece, int offset) {
-        if (piece == null) return;
-        int index = event.margamOrder().indexOf(piece);
-        int target = index + offset;
-        if (target < 0 || target >= event.margamOrder().size()) return;
-        event.moveMargamPiece(piece.id(), target);
+    private void moveMargam(PerformanceEvent event, List<MargamPiece> selected, int offset) {
+        if (selected.isEmpty()) return;
+        List<MargamPiece> orderedSelection = new ArrayList<>(selected);
+        orderedSelection.sort(java.util.Comparator.comparingInt(event.margamOrder()::indexOf));
+        if (offset > 0) java.util.Collections.reverse(orderedSelection);
+        for (MargamPiece piece : orderedSelection) {
+            int index = event.margamOrder().indexOf(piece);
+            int target = index + offset;
+            if (target >= 0 && target < event.margamOrder().size())
+                event.moveMargamPiece(piece.id(), target);
+        }
         persistAndRefresh();
     }
 
-    private JPanel buildMusicLogisticsPanel(PerformanceEvent event) {
-        JPanel panel = new JPanel(new GridLayout(1, 2, 8, 8));
-        DefaultListModel<String> musicModel = new DefaultListModel<>();
-        event.musicBackups().forEach(musicModel::addElement);
-        JList<String> musicList = new JList<>(musicModel);
-        JPanel musicPanel = titled("MP3 music backups");
-        musicPanel.add(new JScrollPane(musicList), BorderLayout.CENTER);
-        JPanel musicActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        musicActions.add(button("Import MP3", () -> importMp3(event)));
-        musicActions.add(button("Remove from event", () -> {
-            String path = musicList.getSelectedValue();
-            if (path != null) { event.removeMusicBackup(path); persistAndRefresh(); }
-        }));
-        musicPanel.add(musicActions, BorderLayout.SOUTH);
-
+    private JPanel buildLogisticsPanel(PerformanceEvent event) {
         DefaultListModel<String> logisticsModel = new DefaultListModel<>();
         event.logistics().forEach(logisticsModel::addElement);
         JList<String> logisticsList = new JList<>(logisticsModel);
-        JPanel logisticsPanel = titled("Logistics · who brings what");
+        enableClickToToggleSelection(logisticsList);
+        logisticsList.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
+        JPanel logisticsPanel = titled("Logistics");
         logisticsPanel.add(new JScrollPane(logisticsList), BorderLayout.CENTER);
         JPanel logisticsActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
         logisticsActions.add(button("Add item", () -> {
@@ -565,12 +801,35 @@ public final class PerformancePlannerFrame extends JFrame {
             }
         }));
         logisticsActions.add(button("Remove selected", () -> {
-            String value = logisticsList.getSelectedValue();
-            if (value != null) { event.removeLogistics(value); persistAndRefresh(); }
+            List<String> selected = logisticsList.getSelectedValuesList();
+            if (!selected.isEmpty()) {
+                selected.forEach(event::removeLogistics);
+                persistAndRefresh();
+            }
         }));
         logisticsPanel.add(logisticsActions, BorderLayout.SOUTH);
-        panel.add(musicPanel); panel.add(logisticsPanel);
-        return panel;
+        return logisticsPanel;
+    }
+
+    private JPanel buildMusicBackupPanel(PerformanceEvent event) {
+        DefaultListModel<String> musicModel = new DefaultListModel<>();
+        event.musicBackups().forEach(musicModel::addElement);
+        JList<String> musicList = new JList<>(musicModel);
+        enableClickToToggleSelection(musicList);
+        musicList.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
+        JPanel musicPanel = titled("MP3 music backups");
+        musicPanel.add(new JScrollPane(musicList), BorderLayout.CENTER);
+        JPanel musicActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        musicActions.add(button("Import MP3", () -> importMp3(event)));
+        musicActions.add(button("Remove selected music", () -> {
+            List<String> selected = musicList.getSelectedValuesList();
+            if (!selected.isEmpty()) {
+                selected.forEach(event::removeMusicBackup);
+                persistAndRefresh();
+            }
+        }));
+        musicPanel.add(musicActions, BorderLayout.SOUTH);
+        return musicPanel;
     }
 
     private void importMp3(PerformanceEvent event) {
@@ -634,23 +893,8 @@ public final class PerformancePlannerFrame extends JFrame {
             reflection.setMediaNotes(media.getText());
             persistAndRefresh();
         }));
-        actions.add(button("Add lesson to template", () -> addReflectionLesson(event, improve.getText(), next.getText())));
         panel.add(actions, BorderLayout.SOUTH);
         return panel;
-    }
-
-    private void addReflectionLesson(PerformanceEvent event, String improve, String next) {
-        String lesson = JOptionPane.showInputDialog(this,
-                "Lesson to add as a checklist template item:", !next.isBlank() ? next : improve);
-        if (lesson == null) return;
-        JComboBox<ChecklistCategory> category = new JComboBox<>(ChecklistCategory.values());
-        if (JOptionPane.showConfirmDialog(this, category, "Choose category",
-                JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
-        try {
-            manager.template(event.eventType()).addItem(lesson,
-                    (ChecklistCategory) category.getSelectedItem(), -7);
-            persistAndRefresh();
-        } catch (IllegalArgumentException ex) { error(ex.getMessage()); }
     }
 
     private void renderDayOf() {
@@ -871,28 +1115,39 @@ public final class PerformancePlannerFrame extends JFrame {
     }
 
     private void removeTemplateItem() {
-        ChecklistTemplateItem item = templateList.getSelectedValue();
-        if (item == null) return;
-        manager.template((PerformanceEventType) templateType.getSelectedItem()).removeItem(item.id());
+        List<ChecklistTemplateItem> selected = templateList.getSelectedValuesList();
+        if (selected.isEmpty()) return;
+        ChecklistTemplate template = manager.template((PerformanceEventType) templateType.getSelectedItem());
+        selected.forEach(item -> template.removeItem(item.id()));
         persistAndRefresh();
     }
 
     private void moveTemplateItem(int offset) {
-        ChecklistTemplateItem item = templateList.getSelectedValue();
-        if (item == null) return;
+        List<ChecklistTemplateItem> selected = templateList.getSelectedValuesList();
+        if (selected.isEmpty()) return;
         ChecklistTemplate template = manager.template((PerformanceEventType) templateType.getSelectedItem());
-        int index = template.items().indexOf(item);
-        int target = index + offset;
-        if (target < 0 || target >= template.items().size()) return;
-        template.moveItem(item.id(), target);
+        List<ChecklistTemplateItem> orderedSelection = new ArrayList<>(selected);
+        orderedSelection.sort(java.util.Comparator.comparingInt(template.items()::indexOf));
+        if (offset > 0) java.util.Collections.reverse(orderedSelection);
+        List<String> selectedIds = selected.stream().map(ChecklistTemplateItem::id).toList();
+        for (ChecklistTemplateItem item : orderedSelection) {
+            int index = template.items().indexOf(item);
+            int target = index + offset;
+            if (target >= 0 && target < template.items().size()) template.moveItem(item.id(), target);
+        }
         persistAndRefresh();
-        templateList.setSelectedIndex(target);
+        List<Integer> selectedIndices = new ArrayList<>();
+        for (int i = 0; i < templateModel.size(); i++) {
+            if (selectedIds.contains(templateModel.get(i).id())) selectedIndices.add(i);
+        }
+        templateList.setSelectedIndices(selectedIndices.stream().mapToInt(Integer::intValue).toArray());
     }
 
     private void persistAndRefresh() {
         try {
             PerformanceStore.save(DATA_FILE, manager);
             refreshAll();
+            if (calendarWindow != null) calendarWindow.refreshPerformanceCalendar();
         } catch (IOException ex) {
             error("Could not save performance planner data: " + ex.getMessage());
         }
@@ -934,6 +1189,10 @@ public final class PerformancePlannerFrame extends JFrame {
         } else if (component instanceof JScrollPane scroll) scroll.getViewport().setBackground(BURGUNDY);
         if (component instanceof java.awt.Container container)
             for (java.awt.Component child : container.getComponents()) applyTheme(child);
+    }
+
+    private <T> void enableClickToToggleSelection(JList<T> list) {
+        list.setSelectionModel(new ClickToggleSelectionModel());
     }
 
     private JButton button(String text, Runnable action) {
@@ -988,6 +1247,25 @@ public final class PerformancePlannerFrame extends JFrame {
         @Override public String toString() { return label; }
     }
 
+    private static final class ClickToggleSelectionModel extends DefaultListSelectionModel {
+        private static final long serialVersionUID = 1L;
+
+        ClickToggleSelectionModel() {
+            setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        }
+
+        @Override
+        public void setSelectionInterval(int index0, int index1) {
+            if (index0 < 0 || index1 < 0 || index0 != index1) {
+                super.setSelectionInterval(index0, index1);
+            } else if (isSelectedIndex(index0)) {
+                super.removeSelectionInterval(index0, index1);
+            } else {
+                super.addSelectionInterval(index0, index1);
+            }
+        }
+    }
+
     private static final class CostumeTableModel extends AbstractTableModel {
         private static final long serialVersionUID = 1L;
         private final List<PieceRow> rows = new ArrayList<>();
@@ -1006,8 +1284,17 @@ public final class PerformancePlannerFrame extends JFrame {
             fireTableCellUpdated(row, column);
         }
         void addPiece() { rows.add(new PieceRow("New piece", false)); fireTableRowsInserted(rows.size() - 1, rows.size() - 1); }
-        void removePiece(int row) {
-            if (row >= 0 && row < rows.size()) { rows.remove(row); fireTableRowsDeleted(row, row); }
+        void removePieces(int[] selectedRows) {
+            if (selectedRows.length == 0) return;
+            int[] descending = selectedRows.clone();
+            java.util.Arrays.sort(descending);
+            for (int i = descending.length - 1; i >= 0; i--) {
+                int row = descending[i];
+                if (row >= 0 && row < rows.size()) {
+                    rows.remove(row);
+                    fireTableRowsDeleted(row, row);
+                }
+            }
         }
         void applyTo(PerformanceCostume costume) {
             if (rows.stream().anyMatch(row -> row.name == null || row.name.isBlank()))
