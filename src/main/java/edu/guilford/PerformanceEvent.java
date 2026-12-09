@@ -2,6 +2,8 @@ package edu.guilford;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -26,6 +28,9 @@ public final class PerformanceEvent implements Serializable {
     private final List<MargamPiece> margamOrder = new ArrayList<>();
     private final List<String> musicBackups = new ArrayList<>();
     private final List<String> logistics = new ArrayList<>();
+    private List<LogisticsItem> logisticsChecklist = new ArrayList<>();
+    private List<RunOfShowEntry> runOfShow = new ArrayList<>();
+    private List<String> runOfShowColumns = new ArrayList<>(RunOfShowEntry.COLUMN_NAMES);
     private final PerformanceReflection reflection = new PerformanceReflection();
 
     PerformanceEvent(String title, PerformanceEventType eventType, LocalDate date, LocalTime callTime,
@@ -58,8 +63,17 @@ public final class PerformanceEvent implements Serializable {
     public List<MargamPiece> margamOrder() {
         return margamOrder.stream().sorted(Comparator.comparingInt(MargamPiece::order)).toList();
     }
+    public List<RunOfShowEntry> runOfShow() { return List.copyOf(runOfShow); }
+    public List<String> runOfShowColumns() { return List.copyOf(runOfShowColumns); }
     public List<String> musicBackups() { return List.copyOf(musicBackups); }
-    public List<String> logistics() { return List.copyOf(logistics); }
+    public List<String> logistics() {
+        return logisticsChecklist().stream()
+                .map(ChecklistItem::title).toList();
+    }
+    public List<ChecklistItem> logisticsChecklist() {
+        return checklist().stream()
+                .filter(item -> item.category() == ChecklistCategory.LOGISTICS).toList();
+    }
     public PerformanceReflection reflection() { return reflection; }
 
     public void setTitle(String value) {
@@ -75,6 +89,43 @@ public final class PerformanceEvent implements Serializable {
     public void addChecklistItem(ChecklistItem item) { checklist.add(Objects.requireNonNull(item)); }
     public void removeChecklistItem(String id) {
         if (!checklist.removeIf(item -> item.id().equals(id))) throw new IllegalArgumentException("Checklist item was not found.");
+    }
+    public RunOfShowEntry addRunOfShowEntry() {
+        RunOfShowEntry entry = new RunOfShowEntry(runOfShowColumns.size());
+        runOfShow.add(entry);
+        return entry;
+    }
+    public int addRunOfShowColumn(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Run-of-show column name cannot be blank.");
+        }
+        String normalizedName = name.trim();
+        if (runOfShowColumns.stream().anyMatch(existing ->
+                existing.equalsIgnoreCase(normalizedName))) {
+            throw new IllegalArgumentException("A run-of-show column with that name already exists.");
+        }
+        int index = runOfShowColumns.size();
+        runOfShowColumns.add(normalizedName);
+        runOfShow.forEach(RunOfShowEntry::addColumn);
+        return index;
+    }
+    public void removeRunOfShowColumn(int index) {
+        if (runOfShowColumns.size() <= 1) {
+            throw new IllegalStateException("The Run of Show must have at least one column.");
+        }
+        runOfShowColumns.remove(index);
+        runOfShow.forEach(entry -> entry.removeColumn(index));
+    }
+    public void removeRunOfShowEntry(int index) {
+        runOfShow.remove(index);
+    }
+    public void moveRunOfShowEntry(int fromIndex, int toIndex) {
+        if (fromIndex < 0 || fromIndex >= runOfShow.size()
+                || toIndex < 0 || toIndex >= runOfShow.size()) {
+            throw new IndexOutOfBoundsException("Run-of-show position is out of range.");
+        }
+        RunOfShowEntry entry = runOfShow.remove(fromIndex);
+        runOfShow.add(toIndex, entry);
     }
     public PerformanceCostume addCostume(String name) {
         PerformanceCostume costume = new PerformanceCostume(name);
@@ -124,11 +175,55 @@ public final class PerformanceEvent implements Serializable {
         musicBackups.add(path);
     }
     public void removeMusicBackup(String path) { musicBackups.remove(path); }
-    public void addLogistics(String item) {
-        if (item == null || item.isBlank()) throw new IllegalArgumentException("Logistics item cannot be blank.");
-        logistics.add(item.trim());
+    public ChecklistItem addLogistics(String item) {
+        return addLogistics(item, "");
     }
-    public void removeLogistics(String item) { logistics.remove(item); }
+    public ChecklistItem addLogistics(String item, String person) {
+        ChecklistItem logisticsItem = new ChecklistItem(item, ChecklistCategory.LOGISTICS, 0, checklist.size());
+        logisticsItem.setResponsiblePerson(person);
+        checklist.add(logisticsItem);
+        return logisticsItem;
+    }
+    public void removeLogisticsItem(String id) {
+        removeChecklistItem(id);
+    }
+    public void removeLogistics(String item) {
+        checklist.stream().filter(value -> value.category() == ChecklistCategory.LOGISTICS
+                        && value.title().equals(item))
+                .findFirst().ifPresent(value -> checklist.remove(value));
+    }
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (logisticsChecklist == null) {
+            logisticsChecklist = new ArrayList<>();
+        }
+        if (runOfShow == null) {
+            runOfShow = new ArrayList<>();
+        }
+        if (runOfShowColumns == null || runOfShowColumns.isEmpty()) {
+            runOfShowColumns = new ArrayList<>(RunOfShowEntry.COLUMN_NAMES);
+        } else {
+            runOfShowColumns = new ArrayList<>(runOfShowColumns);
+        }
+        runOfShow.forEach(entry -> entry.ensureColumnCount(runOfShowColumns.size()));
+        for (LogisticsItem oldItem : new ArrayList<>(logisticsChecklist)) {
+            ChecklistItem item = new ChecklistItem(oldItem.item(), ChecklistCategory.LOGISTICS,
+                    0, checklist.size());
+            item.setResponsiblePerson(oldItem.person());
+            item.setDone(oldItem.isDone());
+            checklist.add(item);
+        }
+        logisticsChecklist.clear();
+        if (logistics != null && !logistics.isEmpty()) {
+            logistics.stream().map(item -> {
+                ChecklistItem checklistItem = new ChecklistItem(item, ChecklistCategory.LOGISTICS,
+                        0, checklist.size());
+                checklistItem.setResponsiblePerson("");
+                return checklistItem;
+            }).forEach(checklist::add);
+            logistics.clear();
+        }
+    }
     public int totalCostumePieces() {
         return costumes.stream().mapToInt(costume -> costume.pieces().size()).sum();
     }

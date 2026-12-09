@@ -203,11 +203,13 @@ public final class PracticePlannerFrame extends JFrame {
         refreshSafely();
     }
 
-    private void refreshSafely() {
+    private boolean refreshSafely() {
         try {
             refreshCalendar();
+            return true;
         } catch (IOException e) {
             showError("Could not save practice planner data: " + e.getMessage());
+            return false;
         }
     }
 
@@ -926,6 +928,10 @@ public final class PracticePlannerFrame extends JFrame {
                 itemPanel.add(practiceButton);
                 itemPanel.add(editButton);
                 itemPanel.add(deleteButton);
+                if (RecentEditHighlights.isHighlighted(item)) {
+                    itemPanel.setBorder(BorderFactory.createLineBorder(
+                            RecentEditHighlights.HIGHLIGHT_COLOR, 3));
+                }
                 checklistPanel.add(itemPanel);
                 checklistPanel.add(Box.createVerticalStrut(4));
             }
@@ -950,6 +956,11 @@ public final class PracticePlannerFrame extends JFrame {
         }
         checklistPanel.revalidate();
         checklistPanel.repaint();
+    }
+
+    private void rebuildChecklistWithTheme() {
+        rebuildChecklist();
+        applyThemeToComponent(checklistPanel);
     }
 
     private void openPerformancePlanner(String eventId) {
@@ -1062,10 +1073,13 @@ public final class PracticePlannerFrame extends JFrame {
                         (PracticeType) typeField.getSelectedItem(),
                         LocalDate.parse(dateField.getText().trim()), speed,
                         (Integer) repetitionsField.getValue(), item.completed());
-                planner.updateItem(item, updatedItem);
+                PracticeItem savedItem = planner.updateItem(item, updatedItem);
                 selectedDate = updatedItem.date();
                 displayedMonth = YearMonth.from(selectedDate);
-                refreshSafely();
+                if (refreshSafely()) {
+                    RecentEditHighlights.mark(savedItem, this::rebuildChecklistWithTheme);
+                    rebuildChecklistWithTheme();
+                }
                 return;
             } catch (DateTimeParseException | IllegalArgumentException e) {
                 showError("Enter a valid date, practice item, and speed.");

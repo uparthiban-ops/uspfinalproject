@@ -18,6 +18,7 @@ public final class ChecklistItem implements Serializable {
     private String notes;
     private String assigneeName = "";
     private String assigneeEmail = "";
+    private String responsiblePerson = "";
     private int sortOrder;
 
     public ChecklistItem(String title, ChecklistCategory category, int dueOffsetDays, int sortOrder) {
@@ -45,6 +46,7 @@ public final class ChecklistItem implements Serializable {
     public String notes() { return notes; }
     public String assigneeName() { return Objects.requireNonNullElse(assigneeName, ""); }
     public String assigneeEmail() { return Objects.requireNonNullElse(assigneeEmail, ""); }
+    public String responsiblePerson() { return Objects.requireNonNullElse(responsiblePerson, ""); }
     public int sortOrder() { return sortOrder; }
     public LocalDate dueDate(LocalDate eventDate) { return eventDate.plusDays(dueOffsetDays); }
 
@@ -70,6 +72,9 @@ public final class ChecklistItem implements Serializable {
     public void setDueOffsetDays(int value) { dueOffsetDays = value; }
     public void setDueTime(LocalTime value) { dueTime = value; }
     public void setNotes(String value) { notes = Objects.requireNonNullElse(value, ""); }
+    public void setResponsiblePerson(String value) {
+        responsiblePerson = Objects.requireNonNullElse(value, "").trim();
+    }
     public void setAssignee(String name, String email) {
         String normalizedName = Objects.requireNonNullElse(name, "").trim();
         String normalizedEmail = Objects.requireNonNullElse(email, "").trim();

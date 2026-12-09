@@ -474,3 +474,114 @@ Example: Adi in chatusra nadai = 8 x 4 = 32 matras.
 //add a button to edit the practice- make it change all the things that i could when creating a practice and it should have a way to delete a practice
 //can you make the aduvu library editable so i can add and delete from any part of it
 //the move up and down button in the maragam window isn't working i need to be able to move my pieces up down the order
+//can you make the logistics tab a check list with item and person parameters?
+can you integrate the checklist and logistics checklists so thst those in the checklist panel marked as logistics showup in the logistics pannel and the logistics pannel items are show in the checklist
+//can you make sure that when you load a saved korvai it loads onto the check korvai tab
+//if an item on any checklist anywhere on the program has been recently edited can you highlight that row for 10sec after an edit has been saved?
+// in the day of panel with in the performance tracker module can you make sure the day of check list is editable
+//with in the day off panel i want to create a seperate run of show editable spreadsheet where i can build the schedule for the day of the show-here is an exampleStart Time	Duration
+(Min)	Event	Description	Person	Mics	PPT Slide
+backscreen only	cyc	Stage Lights	Remarks
+3
+0	2:30:00 PM			Standard Puja	Samhitha + Akka			white		
+4
+0	3:30:00 PM	15	Start Seating	Start Seating	AV Team	None		white		Screen Down + Intro Music
+5
+1	4:00:00 PM	5	Start Event	Puja - dancer, teacher, parents + elders	AV Team			white	Yes	curtains open | May need to edit layout
+6
+2	4:05:00 PM	5	Welcome Speech	Welcome everyone and Introduce Emcee	Samhitha's Parents	Podium	Project QR code on screen	white		Welcome Speech
+Introduce Emcee
+7
+3	4:10:00 PM	5	Filler	Innvocation Song		Podium	Project QR code on screen	white		
+8
+4	4:15:00 PM	4	Emcee Welcome	House Rules
+What is Arangetram
+What is Bharatnatyam
+About Samhitha	Emcee	Podium	Project QR code on screen	white		
+9
+5	4:19:00 PM	1	Introduction	Introduce Guru and ask her to take the seat	Emcee	Podium		white	Yes	
+10
+6	4:20:00 PM	2	Introduction	Introduce Mallari	Emcee	Podium	Dance Intro	white		
+11
+7	4:22:00 PM	6	Dance	Dance - 01 (Mallari - 5:46min)	Samhitha			Black	Yes	Prop: Flower Petals
+12
+8	4:28:00 PM	2	Introduction	Introduce Prabho Ganapathe	Emcee	Podium	Dance Intro	white		
+13
+9	4:30:00 PM	8	Dance	Dance - 02 (Prabho Ganapathe - 7:12min)	Samhitha			Black	Yes	
+14
+10	4:38:00 PM	2	Introduction	Introduce Panchanadai Alarippu	Emcee	Podium	Dance Intro	w		
+15
+11	4:40:00 PM	11	Dance	Dance - 03 (Alarippu - 10:12min)	Samhitha			w	Yes	
+16
+12	4:51:00 PM	1	Introduction	Introduce Friend	Emcee	Podium		w	Yes	
+17
+13	4:52:00 PM	5	Filler	Speech	Dhruti	Podium		w		
+18
+14	4:57:00 PM	2	Introduction	Introduce Kanada Jathiswaram	Emcee	Podium	Dance Intro	w		
+19
+15	4:59:00 PM	8	Dance	Dance - 04 (Jathiswaram- 7:40min)	Samhitha			Black	Yes	costume: blouse change starts
+20
+16	5:07:00 PM	1	Introduction	Introduce Teachers (school + EC)	Emcee	Podium		w	Yes	
+21
+17	5:08:00 PM	7	Filler	Speech	Teachers (School - Ms. Miller + EC - Mr. Bill)	Podium	yes	w		
+22
+18	5:15:00 PM	1	Introduction	Introduce Friends	Emcee	Podium		w	Yes	
+23
+19	5:16:00 PM	5	Filler	Speech	Veenha + Rayna	Podium		w		
+24
+20	5:21:00 PM	2	Introduction	Varnam	Emcee		Dance Intro	w		costume: blouse change ends
+25
+21	5:23:00 PM	5	Introduction (samhitha)	Varnam	Samhitha	Lapel - Clip-on Microphone		w	Yes	Body Mic needed
+26
+22	5:28:00 PM	36	Dance	Dance - 05 (varnam - 35:34)	samhitha			w	Yes	curtains close on dancer
+27
+23	6:04:00 PM	15	Intermission	Intermission (10min)				w		cotume change starts
+set up mic for sister (near akka)
+28
+24	6:19:00 PM	1	Introduction	Slideshow	Emcee	Podium		w	Yes	
+29
+25	6:20:00 PM	5	Filler	Slideshow		Podium	ppt	w		
+30
+26	6:25:00 PM	1	Introduction	Introduce Friends	Emcee	Podium		w	Yes	
+31
+27	6:26:00 PM	5	Filler	Speech	Sriya + Pihoo	Podium		w		costume change ends
+32
+28	6:31:00 PM	1	Introduction	Dance with sister	Emcee	Podium	Dance Intro	w		
+33
+29	6:32:00 PM	4	Dance	Dance - 06 (dance with sister - 3min)	samhitha			w	Yes	
+34
+28	6:31:00 PM	1	Introduction	Shiva - Sundara Natarajam	Emcee	Podium	Dance Intro	w		
+35
+29	6:32:00 PM	9	Dance	Dance - 07 (shiva - 8:07min)	samhitha			w	Yes	Curtains open right before music starts
+36
+30	6:41:00 PM	1	Introduction	Muruganin Marupeyar	Emcee	Podium	Dance Intro	w		
+37
+31	6:42:00 PM	9	Dance	Dance - 08 (Muruganin Marupeyar - 8:26min)	samhitha			w	Yes	
+38
+32	6:51:00 PM	1	Introduction	Javali	Emcee	Podium	Dance Intro	w		
+39
+33	6:52:00 PM	7	Dance	Dance - 09 (Javali - 6:56min)	samhitha			w	Yes	
+40
+34	6:59:00 PM	6	Filler	Guru's Biodata + Powerpoint	Emcee	Podium	ppt	w		
+41
+35	7:05:00 PM	1	Filler	Invite Guru to Stage	Emcee	Podium		w	yes	
+42
+36	7:06:00 PM	1	Introduction	Thillana	Emcee	Podium	Dance Intro	w		
+43
+37	7:07:00 PM	13	Dance	Dance - 10 (Thillana - 12:22min)	samhitha			Black	Yes	
+44
+38	7:20:00 PM	1	Introduction	Mangalam	Emcee	Podium	Dance Intro	w		
+45
+39	7:21:00 PM	4	Dance	Dance - 11 (mangalam - 3:27 min)	samhitha			w	Yes	
+46
+40	7:25:00 PM	5	Ending Speech	Word of Thanks	Guru. Smt. Srideviji	Podium		w	Yes	
+47
+41	7:30:00 PM	5	Ending Speech	Thank you to everyone	Samhitha	Podium		w	Yes	
+48
+42	7:35:00 PM	10	Announcements	Announcement, Photo and Dinner, Vote of Thanks to Guruji, Thank Emcee and Volunteers	Samhitha's Parents	Podium		w	Yes	
+49
+43	7:45:00 PM	10	Pictures			Podium		w	Yes	
+50
+3:55 Hr	240		Program will Finish at:	7:45:00 PM					
+51
+//can you make sure that the run of show spread sheet aslo has editable colomns- i should be able to delete or add and colomn

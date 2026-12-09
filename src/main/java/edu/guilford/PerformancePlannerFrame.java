@@ -219,8 +219,10 @@ public final class PerformancePlannerFrame extends JFrame {
             JLabel label = new JLabel(value.dueOffsetDays() + " days · " + value.category()
                     + " · " + value.title());
             label.setOpaque(true);
-            label.setBackground(selected ? GOLD : BURGUNDY);
-            label.setForeground(selected ? DEEP_BURGUNDY : CREAM);
+            boolean highlighted = RecentEditHighlights.isHighlighted(value);
+            label.setBackground(selected ? GOLD : highlighted
+                    ? RecentEditHighlights.HIGHLIGHT_COLOR : BURGUNDY);
+            label.setForeground(selected || highlighted ? DEEP_BURGUNDY : CREAM);
             label.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
             return label;
         });
@@ -417,11 +419,16 @@ public final class PerformancePlannerFrame extends JFrame {
         list.setCellRenderer((items, item, index, selected, focused) -> {
             String check = item.isDone() ? "✓" : "○";
             String assignee = item.assigneeName().isBlank() ? "" : " · Assigned: " + item.assigneeName();
+            String responsiblePerson = item.responsiblePerson().isBlank() ? ""
+                    : " · Person: " + item.responsiblePerson();
+            boolean highlighted = RecentEditHighlights.isHighlighted(item);
             JLabel label = new JLabel(check + "  " + item.dueDate(event.date()) + " · "
-                    + item.category() + " · " + item.title() + assignee);
+                    + item.category() + " · " + item.title() + assignee + responsiblePerson);
             label.setOpaque(true);
-            label.setBackground(selected ? GOLD : BURGUNDY);
-            label.setForeground(selected ? DEEP_BURGUNDY : item.isDone() ? Color.LIGHT_GRAY : CREAM);
+            label.setBackground(selected ? GOLD : highlighted
+                    ? RecentEditHighlights.HIGHLIGHT_COLOR : BURGUNDY);
+            label.setForeground(selected || highlighted ? DEEP_BURGUNDY
+                    : item.isDone() ? Color.LIGHT_GRAY : CREAM);
             label.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
             return label;
         });
@@ -530,10 +537,14 @@ public final class PerformancePlannerFrame extends JFrame {
                 ? "" : existing.dueTime().toString());
         JTextField assigneeName = new JTextField(existing == null ? "" : existing.assigneeName());
         JTextField assigneeEmail = new JTextField(existing == null ? "" : existing.assigneeEmail());
+        JTextField responsiblePerson = new JTextField(
+                existing == null ? "" : existing.responsiblePerson());
         JTextArea notes = new JTextArea(existing == null ? "" : existing.notes(), 3, 22);
         JPanel fields = form(new String[]{"Title", "Category", "Due date (YYYY-MM-DD)",
-                "Due time (optional)", "Assignee name", "Assignee email", "Notes"},
-                title, category, dueDate, time, assigneeName, assigneeEmail, new JScrollPane(notes));
+                "Due time (optional)", "Assignee name", "Assignee email",
+                "Person responsible (optional)", "Notes"},
+                title, category, dueDate, time, assigneeName, assigneeEmail,
+                responsiblePerson, new JScrollPane(notes));
         if (JOptionPane.showConfirmDialog(this, fields, existing == null ? "Add checklist item" : "Edit checklist item",
                 JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
         try {
@@ -543,6 +554,7 @@ public final class PerformancePlannerFrame extends JFrame {
                 item.setDueDate(event.date(), LocalDate.parse(dueDate.getText().trim()));
                 item.setDueTime(parseOptionalTime(time.getText()));
                 item.setAssignee(assigneeName.getText(), assigneeEmail.getText());
+                item.setResponsiblePerson(responsiblePerson.getText());
                 item.setNotes(notes.getText());
                 event.addChecklistItem(item);
             } else {
@@ -551,9 +563,12 @@ public final class PerformancePlannerFrame extends JFrame {
                 existing.setDueDate(event.date(), LocalDate.parse(dueDate.getText().trim()));
                 existing.setDueTime(parseOptionalTime(time.getText()));
                 existing.setAssignee(assigneeName.getText(), assigneeEmail.getText());
+                existing.setResponsiblePerson(responsiblePerson.getText());
                 existing.setNotes(notes.getText());
             }
-            persistAndRefresh();
+            if (persistAndRefresh() && existing != null) {
+                highlightChecklistItem(existing);
+            }
         } catch (IllegalArgumentException | DateTimeParseException ex) {
             error("Enter a title, valid due date/time, and both assignee name and email (or leave both blank). "
                     + ex.getMessage());
@@ -785,30 +800,84 @@ public final class PerformancePlannerFrame extends JFrame {
     }
 
     private JPanel buildLogisticsPanel(PerformanceEvent event) {
-        DefaultListModel<String> logisticsModel = new DefaultListModel<>();
-        event.logistics().forEach(logisticsModel::addElement);
-        JList<String> logisticsList = new JList<>(logisticsModel);
+        DefaultListModel<ChecklistItem> logisticsModel = new DefaultListModel<>();
+        event.logisticsChecklist().forEach(logisticsModel::addElement);
+        JList<ChecklistItem> logisticsList = new JList<>(logisticsModel);
         enableClickToToggleSelection(logisticsList);
-        logisticsList.setToolTipText("Click items to select multiple; click a selected item again to deselect it.");
+        logisticsList.setToolTipText("Click a checkbox to complete an item; select its text to edit or remove it.");
+        logisticsList.setCellRenderer((list, item, index, selected, focused) -> {
+            boolean highlighted = RecentEditHighlights.isHighlighted(item);
+            Color background = selected ? GOLD : highlighted
+                    ? RecentEditHighlights.HIGHLIGHT_COLOR : BURGUNDY;
+            Color foreground = selected || highlighted ? DEEP_BURGUNDY : CREAM;
+            JPanel row = new JPanel(new BorderLayout(8, 0));
+            row.setOpaque(true);
+            row.setBackground(background);
+            row.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+            JCheckBox done = new JCheckBox(item.title(), item.isDone());
+            done.setOpaque(false);
+            done.setForeground(foreground);
+            row.add(done, BorderLayout.CENTER);
+            JLabel person = new JLabel("Person: "
+                    + (item.responsiblePerson().isBlank() ? "Unassigned" : item.responsiblePerson()));
+            person.setForeground(foreground);
+            row.add(person, BorderLayout.EAST);
+            return row;
+        });
+        logisticsList.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent click) {
+                if (click.getClickCount() != 1) return;
+                int index = logisticsList.locationToIndex(click.getPoint());
+                java.awt.Rectangle bounds = logisticsList.getCellBounds(index, index);
+                if (index >= 0 && bounds != null && bounds.contains(click.getPoint())
+                        && click.getX() - bounds.x <= 24) {
+                    ChecklistItem item = logisticsModel.get(index);
+                    item.setDone(!item.isDone());
+                    persistAndRefresh();
+                }
+            }
+        });
         JPanel logisticsPanel = titled("Logistics");
         logisticsPanel.add(new JScrollPane(logisticsList), BorderLayout.CENTER);
         JPanel logisticsActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        logisticsActions.add(button("Add item", () -> {
-            String value = JOptionPane.showInputDialog(this, "Logistics item or who is bringing it:");
-            if (value != null) {
-                try { event.addLogistics(value); persistAndRefresh(); }
-                catch (IllegalArgumentException ex) { error(ex.getMessage()); }
-            }
-        }));
+        logisticsActions.add(button("Add item", () -> editLogisticsItem(event, null)));
+        logisticsActions.add(button("Edit selected", () ->
+                editLogisticsItem(event, logisticsList.getSelectedValue())));
         logisticsActions.add(button("Remove selected", () -> {
-            List<String> selected = logisticsList.getSelectedValuesList();
+            List<ChecklistItem> selected = logisticsList.getSelectedValuesList();
             if (!selected.isEmpty()) {
-                selected.forEach(event::removeLogistics);
+                selected.forEach(item -> event.removeChecklistItem(item.id()));
                 persistAndRefresh();
             }
         }));
         logisticsPanel.add(logisticsActions, BorderLayout.SOUTH);
         return logisticsPanel;
+    }
+
+    private void editLogisticsItem(PerformanceEvent event, ChecklistItem existing) {
+        JTextField item = new JTextField(existing == null ? "" : existing.title());
+        JTextField person = new JTextField(existing == null ? "" : existing.responsiblePerson());
+        JPanel fields = form(new String[]{"Item", "Person responsible (optional)"}, item, person);
+        applyTheme(fields);
+        if (JOptionPane.showConfirmDialog(this, fields,
+                existing == null ? "Add logistics item" : "Edit logistics item",
+                JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        try {
+            if (existing == null) {
+                event.addLogistics(item.getText(), person.getText());
+            } else {
+                existing.setTitle(item.getText());
+                existing.setResponsiblePerson(person.getText());
+            }
+            if (persistAndRefresh() && existing != null) {
+                highlightChecklistItem(existing);
+            }
+        } catch (IllegalArgumentException ex) {
+            error(ex.getMessage());
+        }
     }
 
     private JPanel buildMusicBackupPanel(PerformanceEvent event) {
@@ -914,7 +983,6 @@ public final class PerformancePlannerFrame extends JFrame {
                 + "<br>Venue: " + escape(event.venue()) + " · Estimated runtime: "
                 + event.estimatedRuntime() + "</html>");
         content.add(heading, BorderLayout.NORTH);
-        JPanel center = new JPanel(new GridLayout(0, 1, 8, 8));
         JPanel tasks = titled("Day-of checklist");
         JPanel taskRows = new JPanel();
         taskRows.setLayout(new javax.swing.BoxLayout(taskRows, javax.swing.BoxLayout.Y_AXIS));
@@ -925,17 +993,132 @@ public final class PerformancePlannerFrame extends JFrame {
             JCheckBox task = new JCheckBox(item.title()
                     + (item.dueTime() == null ? "" : " · " + item.dueTime()), item.isDone());
             task.setOpaque(true);
-            task.setBackground(BURGUNDY);
-            task.setForeground(CREAM);
+            boolean highlighted = RecentEditHighlights.isHighlighted(item);
+            task.setBackground(highlighted ? RecentEditHighlights.HIGHLIGHT_COLOR : BURGUNDY);
+            task.setForeground(highlighted ? DEEP_BURGUNDY : CREAM);
             task.getAccessibleContext().setAccessibleName("Day-of task: " + item.title());
             task.addActionListener(action -> {
                 item.setDone(task.isSelected());
                 persistAndRefresh();
             });
-            taskRows.add(task);
+            JPanel row = new JPanel(new BorderLayout(8, 0));
+            row.setOpaque(true);
+            row.setBackground(highlighted ? RecentEditHighlights.HIGHLIGHT_COLOR : BURGUNDY);
+            row.setBorder(highlighted
+                    ? BorderFactory.createLineBorder(RecentEditHighlights.HIGHLIGHT_COLOR, 2)
+                    : BorderFactory.createEmptyBorder(2, 2, 2, 2));
+            row.add(task, BorderLayout.CENTER);
+            JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+            actions.setOpaque(false);
+            actions.add(button("Edit", () -> editChecklistItem(event, item)));
+            actions.add(button("Remove", () -> {
+                event.removeChecklistItem(item.id());
+                persistAndRefresh();
+            }));
+            row.add(actions, BorderLayout.EAST);
+            taskRows.add(row);
         }
         tasks.add(new JScrollPane(taskRows), BorderLayout.CENTER);
-        JPanel runningOrder = titled("Running order");
+        tasks.add(button("Add day-of task", () -> editChecklistItem(event, null)), BorderLayout.SOUTH);
+
+        JTabbedPane dayOfSections = new JTabbedPane();
+        dayOfSections.addTab("Day-of checklist", tasks);
+        dayOfSections.addTab("Run of Show", buildRunOfShowPanel(event));
+        dayOfSections.addTab("Margam running order", buildMargamRunningOrderPanel(event));
+        content.add(dayOfSections, BorderLayout.CENTER);
+        dayOfContent.add(content, BorderLayout.CENTER);
+        dayOfContent.revalidate(); dayOfContent.repaint();
+        applyTheme(dayOfContent);
+    }
+
+    private JPanel buildRunOfShowPanel(PerformanceEvent event) {
+        RunOfShowTableModel model = new RunOfShowTableModel(event);
+        JTable table = new JTable(model);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.setFillsViewportHeight(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setCellSelectionEnabled(true);
+        table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+        configureRunOfShowColumns(table);
+
+        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        panel.add(new JLabel("Edit cells directly; changes save when you finish. Add or delete columns with the buttons below."),
+                BorderLayout.NORTH);
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        actions.add(button("Add row", () -> {
+            if (!finishTableEditing(table)) return;
+            int row = model.addRow();
+            table.setRowSelectionInterval(row, row);
+            table.scrollRectToVisible(table.getCellRect(row, 0, true));
+        }));
+        actions.add(button("Remove selected row", () -> {
+            if (!finishTableEditing(table)) return;
+            int row = table.getSelectedRow();
+            if (row >= 0) model.removeRow(row);
+        }));
+        actions.add(button("Move up", () -> {
+            if (!finishTableEditing(table)) return;
+            int row = table.getSelectedRow();
+            if (row > 0) {
+                model.moveRow(row, row - 1);
+                table.setRowSelectionInterval(row - 1, row - 1);
+            }
+        }));
+        actions.add(button("Move down", () -> {
+            if (!finishTableEditing(table)) return;
+            int row = table.getSelectedRow();
+            if (row >= 0 && row < model.getRowCount() - 1) {
+                model.moveRow(row, row + 1);
+                table.setRowSelectionInterval(row + 1, row + 1);
+            }
+        }));
+        actions.add(button("Add column", () -> {
+            if (!finishTableEditing(table)) return;
+            String name = JOptionPane.showInputDialog(this, "New column name:",
+                    "Add Run-of-Show Column", JOptionPane.PLAIN_MESSAGE);
+            if (name == null) return;
+            try {
+                int column = model.addColumn(name);
+                configureRunOfShowColumns(table);
+                table.setColumnSelectionInterval(column, column);
+            } catch (IllegalArgumentException ex) {
+                error(ex.getMessage());
+            }
+        }));
+        actions.add(button("Delete selected column", () -> {
+            if (!finishTableEditing(table)) return;
+            int column = table.getSelectedColumn();
+            if (column < 0) {
+                error("Select a cell in the column you want to delete.");
+                return;
+            }
+            if (model.getColumnCount() == 1) {
+                error("The Run of Show must have at least one column.");
+                return;
+            }
+            String columnName = model.getColumnName(column);
+            if (JOptionPane.showConfirmDialog(this,
+                    "Delete the \"" + columnName + "\" column and all its cell values?",
+                    "Delete Run-of-Show Column", JOptionPane.YES_NO_OPTION)
+                    != JOptionPane.YES_OPTION) return;
+            model.removeColumn(column);
+            configureRunOfShowColumns(table);
+        }));
+        panel.add(actions, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private void configureRunOfShowColumns(JTable table) {
+        int[] defaultWidths = {100, 95, 125, 220, 130, 110, 125, 130, 75, 120, 220};
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            int width = i < defaultWidths.length ? defaultWidths[i] : 150;
+            table.getColumnModel().getColumn(i).setPreferredWidth(width);
+        }
+    }
+
+    private JPanel buildMargamRunningOrderPanel(PerformanceEvent event) {
+        JPanel runningOrder = titled("Margam running order");
         DefaultListModel<String> orderModel = new DefaultListModel<>();
         for (int i = 0; i < event.margamOrder().size(); i++) {
             MargamPiece piece = event.margamOrder().get(i);
@@ -946,11 +1129,88 @@ public final class PerformancePlannerFrame extends JFrame {
         }
         if (orderModel.isEmpty()) orderModel.addElement("Add margam pieces to create a running order.");
         runningOrder.add(new JScrollPane(new JList<>(orderModel)), BorderLayout.CENTER);
-        center.add(tasks); center.add(runningOrder);
-        content.add(center, BorderLayout.CENTER);
-        dayOfContent.add(content, BorderLayout.CENTER);
-        dayOfContent.revalidate(); dayOfContent.repaint();
-        applyTheme(dayOfContent);
+        return runningOrder;
+    }
+
+    private boolean finishTableEditing(JTable table) {
+        return !table.isEditing() || table.getCellEditor().stopCellEditing();
+    }
+
+    private void saveRunOfShow() {
+        try {
+            PerformanceStore.save(DATA_FILE, manager);
+        } catch (IOException ex) {
+            error("Could not save performance planner data: " + ex.getMessage());
+        }
+    }
+
+    private final class RunOfShowTableModel extends javax.swing.table.AbstractTableModel {
+        private static final long serialVersionUID = 1L;
+        private final PerformanceEvent event;
+
+        private RunOfShowTableModel(PerformanceEvent event) {
+            this.event = event;
+        }
+
+        @Override public int getRowCount() {
+            return event.runOfShow().size();
+        }
+
+        @Override public int getColumnCount() {
+            return event.runOfShowColumns().size();
+        }
+
+        @Override public String getColumnName(int column) {
+            return event.runOfShowColumns().get(column);
+        }
+
+        @Override public Object getValueAt(int rowIndex, int columnIndex) {
+            return event.runOfShow().get(rowIndex).valueAt(columnIndex);
+        }
+
+        @Override public boolean isCellEditable(int rowIndex, int columnIndex) {
+            return true;
+        }
+
+        @Override public void setValueAt(Object value, int rowIndex, int columnIndex) {
+            event.runOfShow().get(rowIndex).setValueAt(columnIndex,
+                    value == null ? "" : value.toString());
+            fireTableCellUpdated(rowIndex, columnIndex);
+            saveRunOfShow();
+        }
+
+        private int addRow() {
+            int row = event.runOfShow().size();
+            event.addRunOfShowEntry();
+            fireTableRowsInserted(row, row);
+            saveRunOfShow();
+            return row;
+        }
+
+        private int addColumn(String name) {
+            int column = event.addRunOfShowColumn(name);
+            fireTableStructureChanged();
+            saveRunOfShow();
+            return column;
+        }
+
+        private void removeColumn(int column) {
+            event.removeRunOfShowColumn(column);
+            fireTableStructureChanged();
+            saveRunOfShow();
+        }
+
+        private void removeRow(int row) {
+            event.removeRunOfShowEntry(row);
+            fireTableRowsDeleted(row, row);
+            saveRunOfShow();
+        }
+
+        private void moveRow(int fromIndex, int toIndex) {
+            event.moveRunOfShowEntry(fromIndex, toIndex);
+            fireTableRowsUpdated(Math.min(fromIndex, toIndex), Math.max(fromIndex, toIndex));
+            saveRunOfShow();
+        }
     }
 
     private void renderCalendar() {
@@ -1110,7 +1370,10 @@ public final class PerformancePlannerFrame extends JFrame {
                 item.setCategory((ChecklistCategory) category.getSelectedItem());
                 item.setDueOffsetDays((Integer) offset.getValue());
             }
-            persistAndRefresh();
+            if (persistAndRefresh() && item != null) {
+                RecentEditHighlights.mark(item, this::refreshTemplateItems);
+                refreshTemplateItems();
+            }
         } catch (IllegalArgumentException ex) { error(ex.getMessage()); }
     }
 
@@ -1143,14 +1406,25 @@ public final class PerformancePlannerFrame extends JFrame {
         templateList.setSelectedIndices(selectedIndices.stream().mapToInt(Integer::intValue).toArray());
     }
 
-    private void persistAndRefresh() {
+    private boolean persistAndRefresh() {
         try {
             PerformanceStore.save(DATA_FILE, manager);
             refreshAll();
             if (calendarWindow != null) calendarWindow.refreshPerformanceCalendar();
+            return true;
         } catch (IOException ex) {
             error("Could not save performance planner data: " + ex.getMessage());
+            return false;
         }
+    }
+
+    private void highlightChecklistItem(ChecklistItem item) {
+        RecentEditHighlights.mark(item, () -> {
+            renderEventDetails();
+            renderDayOf();
+        });
+        renderEventDetails();
+        renderDayOf();
     }
 
     private PerformanceEvent selectedEvent() {
@@ -1169,7 +1443,11 @@ public final class PerformancePlannerFrame extends JFrame {
         else if (component instanceof JButton button) {
             button.setBackground(BURGUNDY); button.setForeground(GOLD); button.setOpaque(true);
         } else if (component instanceof JCheckBox checkBox) {
-            checkBox.setBackground(BURGUNDY); checkBox.setForeground(CREAM); checkBox.setOpaque(true);
+            boolean highlighted = checkBox.getAccessibleContext().getAccessibleName() != null
+                    && checkBox.getAccessibleContext().getAccessibleName().startsWith("Day-of task: ");
+            checkBox.setBackground(highlighted ? RecentEditHighlights.HIGHLIGHT_COLOR : BURGUNDY);
+            checkBox.setForeground(highlighted ? DEEP_BURGUNDY : CREAM);
+            checkBox.setOpaque(true);
         } else if (component instanceof JTextField field) {
             field.setBackground(CREAM); field.setForeground(DEEP_BURGUNDY);
         } else if (component instanceof JTextArea area) {

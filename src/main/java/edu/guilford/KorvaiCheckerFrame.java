@@ -42,6 +42,7 @@ public final class KorvaiCheckerFrame extends JFrame {
 
     private final KorvaiManager manager;
     private final PracticePlannerFrame calendarWindow;
+    private final JTabbedPane tabs = new JTabbedPane();
     private final JComboBox<TalaDefinition> talaChoice = new JComboBox<>();
     private final JComboBox<KorvaiNadai> nadaiChoice = new JComboBox<>();
     private final JComboBox<KorvaiStructureMode> modeChoice = new JComboBox<>(KorvaiStructureMode.values());
@@ -162,7 +163,6 @@ public final class KorvaiCheckerFrame extends JFrame {
         heading.add(back, BorderLayout.WEST);
         root.add(heading, BorderLayout.NORTH);
 
-        JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Check Korvai", createCheckTab());
         tabs.addTab("Saved Korvais", createSavedTab());
         tabs.addTab("Edit Theory Data", createTheoryTab());
@@ -529,6 +529,7 @@ public final class KorvaiCheckerFrame extends JFrame {
 
     private void loadSaved(SavedKorvai saved) {
         refreshing = true;
+        boolean loaded = false;
         try {
             selectTala(saved.talaId());
             selectNadai(saved.nadai().id());
@@ -541,12 +542,16 @@ public final class KorvaiCheckerFrame extends JFrame {
             targetAvartanams.setValue(Math.max(0, saved.targetAvartanams()));
             saveName.setText(saved.name());
             notesInput.setText(saved.notes());
+            loaded = true;
         } catch (IllegalArgumentException e) {
             showError(e.getMessage());
         } finally {
             refreshing = false;
         }
         calculate();
+        if (loaded) {
+            tabs.setSelectedIndex(0);
+        }
     }
 
     private void removeSelectedSaved() {

@@ -77,13 +77,15 @@ public final class Planner {
         recurringPractices.add(recurrence);
     }
 
-    public void updateItem(PracticeItem item, PracticeItem updatedItem) {
+    public PracticeItem updateItem(PracticeItem item, PracticeItem updatedItem) {
         int index = items.indexOf(item);
         if (index < 0) {
             throw new IllegalStateException("The selected practice item is no longer in the plan.");
         }
         excludeRecurringOccurrence(item);
-        items.set(index, updatedItem.withCompleted(item.completed()));
+        PracticeItem savedItem = updatedItem.withCompleted(item.completed());
+        items.set(index, savedItem);
+        return savedItem;
     }
 
     public void removeItem(PracticeItem item) {

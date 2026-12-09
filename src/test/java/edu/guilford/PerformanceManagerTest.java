@@ -177,4 +177,68 @@ class PerformanceManagerTest {
         assertEquals("guru@example.com", loaded.events().get(0).checklist().get(0).assigneeEmail());
         assertEquals(-20, loaded.template(PerformanceEventType.CLASS_SHOW).items().get(0).dueOffsetDays());
     }
+
+    @Test
+    void logisticsChecklistPersistsItemPersonAndCompletion(@TempDir Path directory) throws IOException {
+        PerformanceManager manager = new PerformanceManager();
+        PerformanceEvent event = manager.createEvent("Show", PerformanceEventType.CLASS_SHOW,
+                LocalDate.of(2027, 1, 12), null, LocalTime.NOON, "Studio", "");
+        ChecklistItem item = event.addLogistics("Props", "Meera");
+        item.setDone(true);
+        ChecklistItem checklistLogistics = new ChecklistItem("Confirm transport",
+                ChecklistCategory.LOGISTICS, 0, event.checklist().size());
+        checklistLogistics.setResponsiblePerson("Anita");
+        event.addChecklistItem(checklistLogistics);
+        Path store = directory.resolve("performance.bin");
+
+        PerformanceStore.save(store, manager);
+        PerformanceEvent loadedEvent = PerformanceStore.load(store).findEvent(event.id());
+        ChecklistItem loadedItem = loadedEvent.logisticsChecklist().stream()
+                .filter(value -> value.title().equals("Props")).findFirst().orElseThrow();
+
+        assertEquals("Props", loadedItem.title());
+        assertEquals("Meera", loadedItem.responsiblePerson());
+        assertTrue(loadedItem.isDone());
+        assertTrue(loadedEvent.logisticsChecklist().stream()
+                .anyMatch(value -> value.title().equals("Confirm transport")));
+        assertTrue(loadedEvent.logistics().containsAll(List.of("Props", "Confirm transport")));
+        assertEquals(loadedEvent.checklist().stream()
+                        .filter(value -> value.category() == ChecklistCategory.LOGISTICS)
+                        .map(ChecklistItem::id).toList(),
+                loadedEvent.logisticsChecklist().stream().map(ChecklistItem::id).toList());
+    }
+
+    @Test
+    void runOfShowEntriesCanBeEditedReorderedAndPersisted(@TempDir Path directory) throws IOException {
+        PerformanceManager manager = new PerformanceManager();
+        PerformanceEvent event = manager.createEvent("Show", PerformanceEventType.CLASS_SHOW,
+                LocalDate.of(2027, 1, 12), null, LocalTime.NOON, "Studio", "");
+        RunOfShowEntry puja = event.addRunOfShowEntry();
+        puja.setValueAt(RunOfShowEntry.START_TIME, "2:30 PM");
+        puja.setValueAt(RunOfShowEntry.EVENT, "Standard Puja");
+        puja.setValueAt(RunOfShowEntry.PERSON, "Samhitha + Akka");
+        RunOfShowEntry seating = event.addRunOfShowEntry();
+        seating.setValueAt(RunOfShowEntry.START_TIME, "3:30 PM");
+        seating.setValueAt(RunOfShowEntry.DURATION_MINUTES, "15");
+        seating.setValueAt(RunOfShowEntry.EVENT, "Start Seating");
+        int cueColumn = event.addRunOfShowColumn("Lighting Cue");
+        puja.setValueAt(cueColumn, "Warm white");
+        int temporaryColumn = event.addRunOfShowColumn("Temporary");
+        seating.setValueAt(temporaryColumn, "Remove this column");
+        event.removeRunOfShowColumn(temporaryColumn);
+
+        event.moveRunOfShowEntry(1, 0);
+        Path store = directory.resolve("performance.bin");
+        PerformanceStore.save(store, manager);
+        PerformanceEvent loadedEvent = PerformanceStore.load(store).findEvent(event.id());
+
+        assertEquals("Start Seating", loadedEvent.runOfShow().get(0).valueAt(RunOfShowEntry.EVENT));
+        assertEquals("15", loadedEvent.runOfShow().get(0).valueAt(RunOfShowEntry.DURATION_MINUTES));
+        assertEquals("Standard Puja", loadedEvent.runOfShow().get(1).valueAt(RunOfShowEntry.EVENT));
+        assertEquals("2:30 PM", loadedEvent.runOfShow().get(1).valueAt(RunOfShowEntry.START_TIME));
+        assertEquals("Samhitha + Akka", loadedEvent.runOfShow().get(1).valueAt(RunOfShowEntry.PERSON));
+        assertEquals(12, loadedEvent.runOfShowColumns().size());
+        assertEquals("Lighting Cue", loadedEvent.runOfShowColumns().get(cueColumn));
+        assertEquals("Warm white", loadedEvent.runOfShow().get(1).valueAt(cueColumn));
+    }
 }
