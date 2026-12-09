@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.io.Serializable;
 
+/** A named piece of performance jewelry with packing state and quantity. */
 public final class JewelryItem implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id = UUID.randomUUID().toString();

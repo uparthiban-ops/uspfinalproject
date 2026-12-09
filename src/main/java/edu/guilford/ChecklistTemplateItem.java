@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.io.Serializable;
 
+/** One editable task definition in a performance checklist template. */
 public final class ChecklistTemplateItem implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id;

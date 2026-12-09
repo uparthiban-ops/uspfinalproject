@@ -3,6 +3,7 @@ package edu.guilford;
 import java.io.Serializable;
 import java.util.Objects;
 
+/** One counted section of a tala, with an optional label for custom theory. */
 public record TalaAnga(TalaAngaType type, int aksharaCount, String label) implements Serializable {
     public TalaAnga {
         Objects.requireNonNull(type, "type");

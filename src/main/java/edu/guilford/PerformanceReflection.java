@@ -3,6 +3,7 @@ package edu.guilford;
 import java.util.Objects;
 import java.io.Serializable;
 
+/** Post-performance notes used to capture feedback, issues, and improvements for next time. */
 public final class PerformanceReflection implements Serializable {
     private static final long serialVersionUID = 1L;
     private int rating;

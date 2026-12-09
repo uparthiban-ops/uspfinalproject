@@ -2,6 +2,7 @@ package edu.guilford;
 
 import java.time.LocalDate;
 
+/** Immutable scheduled practice task; completion changes create a replacement record. */
 public record PracticeItem(String title, PracticeType type, LocalDate date,
                            String speed, int repetitionGoal, boolean completed) {
     public PracticeItem {

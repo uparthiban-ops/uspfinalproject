@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Legacy serialized logistics record retained so older performance files can be migrated. */
 public final class LogisticsItem implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id = UUID.randomUUID().toString();

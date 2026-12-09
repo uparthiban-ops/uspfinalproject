@@ -2,6 +2,7 @@ package edu.guilford;
 
 import java.util.List;
 
+/** Parsed syllable tokens plus any unresolved words or parser error. */
 public record KorvaiParseResult(List<KorvaiToken> tokens, List<UnknownSyllable> unknownSyllables,
                                 String error) {
     public KorvaiParseResult {

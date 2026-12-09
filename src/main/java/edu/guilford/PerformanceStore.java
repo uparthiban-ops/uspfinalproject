@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 
+/** Persists performance data with an input filter and atomic replacement for safer saves. */
 public final class PerformanceStore {
     private PerformanceStore() { }
 
@@ -32,6 +33,7 @@ public final class PerformanceStore {
         Path absolute = file.toAbsolutePath();
         Path parent = absolute.getParent();
         if (parent != null) Files.createDirectories(parent);
+        // Serialize to a sibling temporary file before replacing the saved data.
         Path temporary = Files.createTempFile(parent, "performance-", ".tmp");
         try {
             try (ObjectOutputStream output = new ObjectOutputStream(Files.newOutputStream(temporary))) {

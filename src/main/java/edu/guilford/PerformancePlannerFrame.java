@@ -47,6 +47,7 @@ import javax.swing.Timer;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.JTable;
 
+/** Main performance-planning UI for events, checklists, Day-of schedules, and post-show notes. */
 public final class PerformancePlannerFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static final Color BURGUNDY = new Color(104, 18, 52);
@@ -258,6 +259,7 @@ public final class PerformancePlannerFrame extends JFrame {
         return page;
     }
 
+    // Refresh all panels from the manager while preserving the selected event where possible.
     private void refreshAll() {
         refreshingEventSelection = true;
         try {
@@ -291,6 +293,7 @@ public final class PerformancePlannerFrame extends JFrame {
         applyTheme(pages);
     }
 
+    // Build the selected event's tabs from its saved details and child records.
     private void renderEventDetails() {
         eventDetails.removeAll();
         PerformanceEvent event = selectedEvent();
@@ -468,6 +471,7 @@ public final class PerformancePlannerFrame extends JFrame {
         persistAndRefresh();
     }
 
+    // Validate assignments, group selected tasks by recipient, and open email drafts on request.
     private void draftTaskEmails(PerformanceEvent event, List<ChecklistItem> selected) {
         if (selected.isEmpty()) {
             error("Select at least one checklist task to draft an email.");
@@ -527,6 +531,7 @@ public final class PerformancePlannerFrame extends JFrame {
         return URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
     }
 
+    // Reuse this editor for normal checklist tasks and the Day-of checklist.
     private void editChecklistItem(PerformanceEvent event, ChecklistItem existing) {
         JTextField title = new JTextField(existing == null ? "" : existing.title());
         JComboBox<ChecklistCategory> category = new JComboBox<>(ChecklistCategory.values());
@@ -966,6 +971,7 @@ public final class PerformancePlannerFrame extends JFrame {
         return panel;
     }
 
+    // Show one event's show-day tasks, schedule spreadsheet, and dance running order.
     private void renderDayOf() {
         dayOfContent.removeAll();
         PerformanceEvent event = (PerformanceEvent) dayOfEvent.getSelectedItem();
@@ -1031,6 +1037,7 @@ public final class PerformancePlannerFrame extends JFrame {
         applyTheme(dayOfContent);
     }
 
+    // Bind an editable Swing table to the per-event run-of-show rows and column definitions.
     private JPanel buildRunOfShowPanel(PerformanceEvent event) {
         RunOfShowTableModel model = new RunOfShowTableModel(event);
         JTable table = new JTable(model);
@@ -1144,6 +1151,7 @@ public final class PerformancePlannerFrame extends JFrame {
         }
     }
 
+    // Table-model adapter: every cell or structure edit is immediately written to the event store.
     private final class RunOfShowTableModel extends javax.swing.table.AbstractTableModel {
         private static final long serialVersionUID = 1L;
         private final PerformanceEvent event;
@@ -1213,6 +1221,7 @@ public final class PerformancePlannerFrame extends JFrame {
         }
     }
 
+    // Draw the month view and its show/deadline summaries from manager calendar entries.
     private void renderCalendar() {
         calendarMonthLabel.setText(calendarMonth.getMonth() + " " + calendarMonth.getYear());
         calendarContent.removeAll();
@@ -1406,6 +1415,7 @@ public final class PerformancePlannerFrame extends JFrame {
         templateList.setSelectedIndices(selectedIndices.stream().mapToInt(Integer::intValue).toArray());
     }
 
+    // Save shared performance data and rebuild panels only after the save succeeds.
     private boolean persistAndRefresh() {
         try {
             PerformanceStore.save(DATA_FILE, manager);

@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
+/** One editable row in a performance's run-of-show spreadsheet. */
 public final class RunOfShowEntry implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -56,6 +57,7 @@ public final class RunOfShowEntry implements Serializable {
     }
 
     void removeColumn(int column) {
+        // Shift later cells left so their values remain paired with their matching headers.
         String[] updatedValues = new String[values.length - 1];
         System.arraycopy(values, 0, updatedValues, 0, column);
         System.arraycopy(values, column + 1, updatedValues, column,

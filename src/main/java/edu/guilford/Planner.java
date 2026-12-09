@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/** Stores practice tasks and recurrence rules, including exceptions for edited occurrences. */
 public final class Planner {
     private final Path dataFile;
     private final List<PracticeItem> items = new ArrayList<>();
@@ -26,6 +27,7 @@ public final class Planner {
     }
 
     public void load() throws IOException {
+        // Read typed rows from the text store and report malformed records with their line numbers.
         if (!Files.exists(dataFile)) {
             return;
         }
@@ -53,6 +55,7 @@ public final class Planner {
     }
 
     public void save() throws IOException {
+        // Encode user-entered text so separators cannot corrupt the line-based record format.
         List<String> lines = new ArrayList<>();
         for (PracticeItem item : items) {
             lines.add(String.join("|", "I", encode(item.title()), item.type().name(),
@@ -82,6 +85,7 @@ public final class Planner {
         if (index < 0) {
             throw new IllegalStateException("The selected practice item is no longer in the plan.");
         }
+        // Preserve the edit as a one-off exception instead of regenerating the original occurrence.
         excludeRecurringOccurrence(item);
         PracticeItem savedItem = updatedItem.withCompleted(item.completed());
         items.set(index, savedItem);
@@ -114,6 +118,7 @@ public final class Planner {
     }
 
     public void materializeRecurringThrough(LocalDate endDate) {
+        // Expand each rule through the requested date while skipping exceptions and duplicates.
         for (RecurringPractice recurrence : recurringPractices) {
             LocalDate date = recurrence.startsOn();
             while (!date.isAfter(endDate)) {

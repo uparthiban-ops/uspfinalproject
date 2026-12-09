@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
+/** A nadai definition: how many matras make up one akshara. */
 public final class KorvaiNadai implements Serializable {
     private static final long serialVersionUID = 1L;
     public static final KorvaiNadai TISRA = new KorvaiNadai("tisra", "Tisra", 3);

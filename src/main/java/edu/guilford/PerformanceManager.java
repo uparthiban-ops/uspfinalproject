@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/** Coordinates events, event-type templates, calendar queries, and progress calculations. */
 public final class PerformanceManager implements Serializable {
     private static final long serialVersionUID = 1L;
     private final Map<PerformanceEventType, ChecklistTemplate> templates =
@@ -54,6 +55,7 @@ public final class PerformanceManager implements Serializable {
     }
 
     public List<PerformanceCalendarEntry> getCalendarEntries(LocalDate startDate, LocalDate endDate) {
+        // Convert both shows and their relative task deadlines into a single calendar feed.
         if (endDate.isBefore(startDate)) throw new IllegalArgumentException("Calendar end date precedes start date.");
         LocalDate today = LocalDate.now();
         List<PerformanceCalendarEntry> result = new ArrayList<>();
@@ -99,6 +101,7 @@ public final class PerformanceManager implements Serializable {
     }
 
     private static ChecklistTemplate defaultTemplate(PerformanceEventType type) {
+        // Seed practical preparation tasks at offsets measured in days from each event date.
         ChecklistTemplate template = new ChecklistTemplate(type);
         switch (type) {
             case ARANGETRAM -> {

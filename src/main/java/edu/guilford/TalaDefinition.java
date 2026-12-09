@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+/** A named tala definition composed of ordered anga sections. */
 public final class TalaDefinition implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id;
@@ -26,6 +27,7 @@ public final class TalaDefinition implements Serializable {
     public String name() { return name; }
     public List<TalaAnga> angas() { return angas; }
     public int totalAksharas() {
+        // The cycle length is the sum of each anga's akshara count.
         int total = 0;
         for (TalaAnga anga : angas) total = Math.addExact(total, anga.aksharaCount());
         return total;

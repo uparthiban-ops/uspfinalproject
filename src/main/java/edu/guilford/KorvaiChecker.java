@@ -3,6 +3,7 @@ package edu.guilford;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Places parsed syllables into tala time and evaluates akshara, cycle, and target alignment. */
 public final class KorvaiChecker {
     private KorvaiChecker() { }
 
@@ -15,6 +16,7 @@ public final class KorvaiChecker {
         List<UnknownSyllable> unknowns = new ArrayList<>();
         int cursor = request.startingOffsetMatras();
 
+        // Expand each supported structure into one absolute matra timeline for validation and display.
         if (request.mode() == KorvaiStructureMode.FULL_KORVAI) {
             for (int index = 0; index < request.segments().size(); index++) {
                 KorvaiParseResult segment = request.segments().get(index);
@@ -37,6 +39,7 @@ public final class KorvaiChecker {
             }
         }
 
+        // Derive alignment and span metrics from the final cursor after every phrase and gap is placed.
         int total = Math.subtractExact(cursor, request.startingOffsetMatras());
         int remainder = total % matrasPerAkshara;
         int landing = Math.floorMod(cursor, cycle);
@@ -93,6 +96,7 @@ public final class KorvaiChecker {
     private static String suggestion(KorvaiCheckRequest request, int total, int cycle,
                                      int remainder, int landing, boolean targetMatches,
                                      List<UnknownSyllable> unknowns) {
+        // Explain the first blocking condition and suggest a correction without changing the input.
         if (!unknowns.isEmpty()) {
             return "Assign a matra count to each unknown syllable, then check the korvai again.";
         }

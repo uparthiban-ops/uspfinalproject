@@ -1,5 +1,6 @@
 package edu.guilford;
 
+/** Kinds of practice item available in the training planner. */
 public enum PracticeType {
     ADAVU("Adavu"),
     THALAM("Thalam"),

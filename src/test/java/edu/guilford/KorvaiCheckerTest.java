@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/** Exercises parsing, tala alignment, suggestions, and saved korvai persistence. */
 class KorvaiCheckerTest {
     private final KorvaiManager manager = new KorvaiManager();
     private final TalaDefinition adi = manager.thalams().get(0);

@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 
+/** Reads and writes the korvai manager as a filtered, atomically replaced data file. */
 public final class KorvaiStore {
     private KorvaiStore() { }
 
@@ -32,6 +33,7 @@ public final class KorvaiStore {
         Path absolute = file.toAbsolutePath();
         Path parent = absolute.getParent();
         if (parent != null) Files.createDirectories(parent);
+        // Write beside the destination, then replace it atomically to avoid partial saves.
         Path temporary = Files.createTempFile(parent, "korvai-", ".tmp");
         try {
             try (ObjectOutputStream output = new ObjectOutputStream(Files.newOutputStream(temporary))) {

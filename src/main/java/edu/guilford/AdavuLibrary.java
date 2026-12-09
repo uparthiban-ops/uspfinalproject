@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
+/** Loads, edits, and persists the user's editable adavu reference library. */
 final class AdavuLibrary {
     private final Path dataFile;
     private final List<Adavu> entries;
@@ -44,6 +45,7 @@ final class AdavuLibrary {
     }
 
     private List<Adavu> readEntries() throws IOException {
+        // Decode one versioned, delimiter-separated record per line and reject corrupt data early.
         List<Adavu> loaded = new ArrayList<>();
         List<String> lines = Files.readAllLines(dataFile, StandardCharsets.UTF_8);
         for (int i = 0; i < lines.size(); i++) {
@@ -69,6 +71,7 @@ final class AdavuLibrary {
     }
 
     private void writeEntries(List<Adavu> values) throws IOException {
+        // Base64 keeps user text (including separators and line breaks) safe in the flat-file format.
         List<String> lines = values.stream().map(entry -> String.join("|", "A",
                 encode(entry.name()), encode(entry.setName()),
                 encode(entry.jathi()), encode(entry.notes()))).toList();

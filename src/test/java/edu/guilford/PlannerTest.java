@@ -10,6 +10,7 @@ import java.util.EnumSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/** Verifies practice recurrence generation and one-off edit/delete exception behavior. */
 class PlannerTest {
     @TempDir
     Path tempDir;

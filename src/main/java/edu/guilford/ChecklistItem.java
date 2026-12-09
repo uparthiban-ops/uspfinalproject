@@ -7,6 +7,7 @@ import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
+/** A saved task belonging to a performance, including its deadline and assignment details. */
 public final class ChecklistItem implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id;
@@ -51,6 +52,7 @@ public final class ChecklistItem implements Serializable {
     public LocalDate dueDate(LocalDate eventDate) { return eventDate.plusDays(dueOffsetDays); }
 
     public void setDueDate(LocalDate eventDate, LocalDate dueDate) {
+        // Store dates relative to the performance so changing the event date shifts its tasks with it.
         Objects.requireNonNull(eventDate, "eventDate");
         Objects.requireNonNull(dueDate, "dueDate");
         long offset = ChronoUnit.DAYS.between(eventDate, dueDate);
@@ -76,6 +78,7 @@ public final class ChecklistItem implements Serializable {
         responsiblePerson = Objects.requireNonNullElse(value, "").trim();
     }
     public void setAssignee(String name, String email) {
+        // Assignment is either fully specified or fully empty, avoiding half-configured email tasks.
         String normalizedName = Objects.requireNonNullElse(name, "").trim();
         String normalizedEmail = Objects.requireNonNullElse(email, "").trim();
         if (normalizedName.isEmpty() != normalizedEmail.isEmpty()) {

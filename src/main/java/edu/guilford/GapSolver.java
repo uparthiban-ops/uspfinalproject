@@ -3,6 +3,7 @@ package edu.guilford;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/** Calculates a whole-matra gap between repeated phrases to fit a target tala span. */
 public final class GapSolver {
     private GapSolver() { }
 
@@ -16,6 +17,7 @@ public final class GapSolver {
             return new KorvaiChecker.GapSolution(requiredGap == 0, 0,
                     requiredGap == 0 ? "No gap is needed for one repeat." : "One repeat has no between-repeat gap to solve.");
         }
+        // Total span = repeats * phrase length + (repeats - 1) * gap; solve for the gap.
         long numerator = (long) targetAvartanams * avartanamMatras - startingOffset
                 - (long) repeats * phraseMatras;
         int denominator = repeats - 1;
@@ -46,6 +48,7 @@ public final class GapSolver {
 
     private static String nearbyCombinations(int phraseMatras, int repeats, int startingOffset,
                                              int targetAvartanams, int avartanamMatras) {
+        // Offer a few nearby whole-gap solutions when the requested combination cannot fit exactly.
         Set<String> suggestions = new LinkedHashSet<>();
         int[] lengthChanges = {1, -1, 2, -2, 3, -3, 4, -4, 5, -5};
         for (int lengthChange : lengthChanges) {

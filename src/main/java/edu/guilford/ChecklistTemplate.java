@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.io.Serializable;
 
+/** Reusable, ordered checklist recipe copied into each event of a given type. */
 public final class ChecklistTemplate implements Serializable {
     private static final long serialVersionUID = 1L;
     private final PerformanceEventType eventType;
@@ -49,6 +50,7 @@ public final class ChecklistTemplate implements Serializable {
     }
 
     List<ChecklistItem> createChecklistCopy() {
+        // Events receive independent task objects so later template edits do not rewrite existing plans.
         List<ChecklistItem> copy = new ArrayList<>();
         for (ChecklistTemplateItem item : items()) {
             copy.add(new ChecklistItem(item.title(), item.category(), item.dueOffsetDays(), item.sortOrder()));

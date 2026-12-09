@@ -4,12 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/** Converts entered solkattu text into matra-counted tokens using a syllable lexicon. */
 public final class KorvaiParser {
     private static final int MAX_EXPANDED_TOKENS = 20_000;
 
     private KorvaiParser() { }
 
     public static KorvaiParseResult parse(String input, SyllableLexicon lexicon) {
+        // Parse grouping and rests first, then resolve the raw words against known syllables.
         if (input == null || input.isBlank()) {
             return new KorvaiParseResult(List.of(), List.of(), "Enter a syllable phrase first.");
         }
@@ -79,6 +81,7 @@ public final class KorvaiParser {
     }
 
     private static List<KorvaiToken> resolve(List<RawToken> raw, SyllableLexicon lexicon) {
+        // Longest-first matching preserves multi-syllable lexicon entries as single tokens.
         List<KorvaiToken> result = new ArrayList<>();
         List<Map.Entry<String, Integer>> entries = lexicon.longestFirst();
         int index = 0;
@@ -128,6 +131,7 @@ public final class KorvaiParser {
 
     private static void expandWord(RawToken raw, List<Map.Entry<String, Integer>> entries,
                                    List<KorvaiToken> result) {
+        // Split a continuous word into known syllables, retaining unmatched spans for user review.
         String word = SyllableLexicon.normalize(raw.text()).replace(" ", "");
         int cursor = 0;
         while (cursor < word.length()) {
@@ -169,6 +173,7 @@ public final class KorvaiParser {
         RawParser(String input) { this.input = input; }
 
         List<RawToken> parseSequence(boolean insideGroup) {
+            // Recursively parse parenthesized groups and expand their repeat counts into raw tokens.
             List<RawToken> result = new ArrayList<>();
             while (true) {
                 skipWhitespace();

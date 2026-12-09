@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.io.Serializable;
 
+/** A costume, its individual packable pieces, and the margam items for which it is worn. */
 public final class PerformanceCostume implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id = UUID.randomUUID().toString();
@@ -37,6 +38,7 @@ public final class PerformanceCostume implements Serializable {
         margamItemIds.addAll(itemIds);
     }
 
+    /** One independently tracked item that makes up a costume. */
     public static final class CostumePiece implements Serializable {
         private static final long serialVersionUID = 1L;
         private final String id = UUID.randomUUID().toString();

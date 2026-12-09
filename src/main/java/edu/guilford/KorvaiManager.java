@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+/** Owns editable tala/nadai definitions, syllable counts, and saved korvai records. */
 public final class KorvaiManager implements Serializable {
     private static final long serialVersionUID = 1L;
     private final List<TalaDefinition> thalams = new ArrayList<>();
@@ -110,6 +111,7 @@ public final class KorvaiManager implements Serializable {
     }
 
     private static List<TalaDefinition> defaultThalams() {
+        // Seed common tala patterns so the checker is usable before custom theory is entered.
         return List.of(
                 tala("Adi (Chatusra Jati Triputa)", anga(TalaAngaType.LAGHU, 4),
                         anga(TalaAngaType.DRUTAM, 2), anga(TalaAngaType.DRUTAM, 2)),

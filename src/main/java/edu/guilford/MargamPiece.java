@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.io.Serializable;
 
+/** One dance item in a performance's ordered margam, including duration and costume link. */
 public final class MargamPiece implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id = UUID.randomUUID().toString();

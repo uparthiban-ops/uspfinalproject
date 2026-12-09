@@ -1,5 +1,6 @@
 package edu.guilford;
 
+/** Tala section kinds and their traditional gesture descriptions for display. */
 public enum TalaAngaType {
     LAGHU("Laghu", "Clap + finger counts"),
     DRUTAM("Drutam", "Clap + wave"),

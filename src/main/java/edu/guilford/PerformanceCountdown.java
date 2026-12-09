@@ -3,10 +3,12 @@ package edu.guilford;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
+/** Time remaining until a performance, with a display state appropriate to its timing. */
 public record PerformanceCountdown(State state, long days, long hours, long minutes, String label) {
     public enum State { UPCOMING, TODAY, SHOW_STARTED, PAST }
 
     public static PerformanceCountdown forEvent(PerformanceEvent event, LocalDateTime now) {
+        // Completed or past events take precedence over countdown calculations.
         if (event.status() == PerformanceStatus.COMPLETED
                 || now.toLocalDate().isAfter(event.date())) {
             return new PerformanceCountdown(State.PAST, 0, 0, 0, "Past performance");

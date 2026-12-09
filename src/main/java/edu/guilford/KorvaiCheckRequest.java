@@ -3,6 +3,7 @@ package edu.guilford;
 import java.util.List;
 import java.util.Objects;
 
+/** Validated inputs to one korvai timing and structure calculation. */
 public record KorvaiCheckRequest(TalaDefinition tala, KorvaiNadai nadai,
                                  KorvaiStructureMode mode, List<KorvaiParseResult> segments,
                                  int repeatCount, int gapMatras, int startingOffsetMatras,

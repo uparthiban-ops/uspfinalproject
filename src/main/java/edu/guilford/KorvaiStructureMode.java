@@ -1,5 +1,6 @@
 package edu.guilford;
 
+/** Structure options controlling how the checker repeats and groups entered phrases. */
 public enum KorvaiStructureMode {
     SINGLE_PHRASE("Single phrase"),
     REPEATED_PATTERN("Repeated phrase + gap"),

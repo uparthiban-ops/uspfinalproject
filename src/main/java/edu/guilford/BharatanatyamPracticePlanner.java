@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.Set;
 
+/** Command-line entry point for the practice planner; the Swing application starts in {@link Main}. */
 public class BharatanatyamPracticePlanner {
     private static final Path DATA_FILE = Path.of("practice-planner-data.txt");
 
@@ -29,6 +30,7 @@ public class BharatanatyamPracticePlanner {
     }
 
     private static void runMenu(Scanner scanner, Planner planner) throws IOException {
+        // Keep presenting the menu until the user chooses the save-and-exit option.
         boolean running = true;
         while (running) {
             System.out.println("\n=== Bharatanatyam Practice Planner ===");

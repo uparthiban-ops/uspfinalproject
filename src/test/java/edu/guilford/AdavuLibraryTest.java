@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/** Verifies that editable adavu library changes persist without replacing built-in entries. */
 class AdavuLibraryTest {
     @TempDir
     Path tempDir;

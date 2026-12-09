@@ -47,6 +47,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.border.Border;
 
+/** Main practice calendar UI, with embedded rhythm trainer and links to performance and korvai tools. */
 public final class PracticePlannerFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static final String[] WEEKDAY_HEADERS = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
@@ -214,6 +215,7 @@ public final class PracticePlannerFrame extends JFrame {
     }
 
     final class ThalamTrainerPanel extends JPanel {
+        // Audio and visual scheduler for tala beats, subdivisions, nadai, and selected jathi patterns.
         private static final long serialVersionUID = 1L;
         private static final int[] NADAIS = {3, 4, 5, 7, 9};
         private static final String[] NADA_NAMES = {"Tisra", "Chatusra", "Khanda", "Misra", "Sankirna"};
@@ -557,6 +559,7 @@ public final class PracticePlannerFrame extends JFrame {
             audioThread.start();
         }
 
+        // Use monotonic deadlines so beat timing is not affected by UI work or wall-clock changes.
         private void runAudioScheduler(SchedulerSettings settings, long startNanos) {
             try {
                 long beatDurationNanos = 60_000_000_000L / settings.bpm();
@@ -658,6 +661,7 @@ public final class PracticePlannerFrame extends JFrame {
             };
         }
 
+        // Derive the active beat and subdivision from elapsed time for synchronized visual feedback.
         private void updateVisualFromClock() {
             if (!running) {
                 return;
@@ -817,6 +821,7 @@ public final class PracticePlannerFrame extends JFrame {
         }
     }
 
+    // Materialize visible recurring practices, save them, and refresh the calendar/checklist views.
     private void refreshCalendar() throws IOException {
         LocalDate weekEnd = selectedDate.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
         LocalDate through = displayedMonth.atEndOfMonth().isAfter(weekEnd)
@@ -834,6 +839,7 @@ public final class PracticePlannerFrame extends JFrame {
         repaint();
     }
 
+    // Recreate the month grid, adding practice counts and performance markers to each day.
     private void rebuildCalendar() {
         calendarPanel.removeAll();
         for (String weekday : WEEKDAY_HEADERS) {
@@ -889,6 +895,7 @@ public final class PracticePlannerFrame extends JFrame {
         calendarPanel.repaint();
     }
 
+    // Rebuild the selected date's tasks and action buttons from the practice planner model.
     private void rebuildChecklist() {
         selectedDateLabel.setText("<html><center>Practice &amp; performance<br>"
                 + selectedDate + " (" + selectedDate.getDayOfWeek() + ")</center></html>");
@@ -975,6 +982,7 @@ public final class PracticePlannerFrame extends JFrame {
         refreshSafely();
     }
 
+    // Update weekly completion and streak summaries from completed practice records.
     private void updateProgress() {
         LocalDate monday = selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         int total = 0;
@@ -1006,6 +1014,7 @@ public final class PracticePlannerFrame extends JFrame {
         streakLabel.setText("Current practice streak: " + streak + (streak == 1 ? " day" : " days"));
     }
 
+    // Collect practice fields, add the new task, and persist the updated plan.
     private void addPracticeItem() {
         JTextField titleField = new JTextField();
         JComboBox<PracticeType> typeField = new JComboBox<>(PracticeType.values());
@@ -1045,6 +1054,7 @@ public final class PracticePlannerFrame extends JFrame {
         }
     }
 
+    // Replace a task's editable fields while keeping its completion state and recurrence exception.
     private void editPracticeItem(PracticeItem item) {
         JTextField titleField = new JTextField(item.title());
         JComboBox<PracticeType> typeField = new JComboBox<>(PracticeType.values());
@@ -1105,6 +1115,7 @@ public final class PracticePlannerFrame extends JFrame {
         }
     }
 
+    // Create a weekday recurrence rule; visible occurrences are materialized by calendar refresh.
     private void addRecurringPractice() {
         JTextField titleField = new JTextField();
         JComboBox<PracticeType> typeField = new JComboBox<>(PracticeType.values());
@@ -1171,6 +1182,7 @@ public final class PracticePlannerFrame extends JFrame {
         return completed;
     }
 
+    // Open the editable dance-reference library, grouped by adavu part/set.
     private void openAdavuLibrary() {
         AdavuLibrary library;
         try {

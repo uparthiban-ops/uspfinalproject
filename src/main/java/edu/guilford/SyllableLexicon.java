@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+/** Maps normalized solkattu syllables or phrases to their matra counts. */
 public final class SyllableLexicon implements Serializable {
     private static final long serialVersionUID = 1L;
     private final Map<String, Integer> syllables = new LinkedHashMap<>();
@@ -46,6 +47,7 @@ public final class SyllableLexicon implements Serializable {
     }
 
     List<Map.Entry<String, Integer>> longestFirst() {
+        // Prefer longer keys so a recognized multi-syllable phrase is not split into smaller pieces.
         return syllables.entrySet().stream()
                 .sorted(Comparator.<Map.Entry<String, Integer>>comparingInt(entry ->
                         entry.getKey().replace(" ", "").length()).reversed())

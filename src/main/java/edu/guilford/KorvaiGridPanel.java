@@ -12,6 +12,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
 
+/** Renders checker output as an interactive, color-coded matra grid grouped by tala anga. */
 final class KorvaiGridPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Color SAMA = new Color(255, 220, 110);
@@ -28,6 +29,7 @@ final class KorvaiGridPanel extends JPanel {
     }
 
     void showResult(KorvaiCheckResult result, TalaDefinition tala, KorvaiNadai nadai) {
+        // Bound the number of Swing cells so unusually long inputs cannot freeze the interface.
         removeAll();
         int cycle = result.avartanamMatras();
         int firstCycle = Math.floorDiv(result.startingOffsetMatras(), cycle);
@@ -68,6 +70,7 @@ final class KorvaiGridPanel extends JPanel {
 
     private JPanel buildAngaRow(KorvaiCheckResult result, TalaDefinition tala,
                                 KorvaiNadai nadai, int rowStart) {
+        // Build each tala anga, akshara, and nadai subdivision as nested panels and cells.
         JPanel header = new JPanel();
         header.setLayout(new javax.swing.BoxLayout(header, javax.swing.BoxLayout.X_AXIS));
         int aksharaStart = 0;
@@ -124,6 +127,7 @@ final class KorvaiGridPanel extends JPanel {
     }
 
     private KorvaiToken tokenAt(List<KorvaiToken> tokens, int absoluteMatra) {
+        // Tokens are ordered by matra start, allowing a binary search for the token covering a cell.
         int low = 0;
         int high = tokens.size() - 1;
         while (low <= high) {
@@ -172,6 +176,7 @@ final class KorvaiGridPanel extends JPanel {
     }
 
     private Color colorForSpan(List<KorvaiSpan> spans, int matra) {
+        // Find which phrase/repeat contains this matra and use its corresponding grid color.
         int low = 0;
         int high = spans.size() - 1;
         while (low <= high) {

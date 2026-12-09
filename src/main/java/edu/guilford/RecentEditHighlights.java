@@ -5,6 +5,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import javax.swing.Timer;
 
+/** Tracks recently saved edits by object identity and refreshes their Swing views after ten seconds. */
 final class RecentEditHighlights {
     static final Color HIGHLIGHT_COLOR = new Color(246, 224, 166);
     private static final long HIGHLIGHT_DURATION_NANOS = 10_000_000_000L;
@@ -13,6 +14,7 @@ final class RecentEditHighlights {
     private RecentEditHighlights() { }
 
     static void mark(Object item, Runnable refreshAfterExpiry) {
+        // Store a monotonic expiry so system clock changes do not affect the highlight duration.
         long expiry = System.nanoTime() + HIGHLIGHT_DURATION_NANOS;
         synchronized (HIGHLIGHTED_UNTIL) {
             removeExpired(System.nanoTime());

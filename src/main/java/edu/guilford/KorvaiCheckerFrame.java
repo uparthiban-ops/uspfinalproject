@@ -30,6 +30,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 
+/** Swing interface for checking korvais, managing saved phrases, and editing tala theory data. */
 public final class KorvaiCheckerFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static final String[] OFFSET_UNITS = {"Matras", "Aksharas"};
@@ -92,6 +93,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         calculate();
     }
 
+    // Theory editor actions keep the shared manager and its dropdown choices in sync.
     private void updateSelectedNadai() {
         KorvaiNadai selected = nadaiList.getSelectedValue();
         if (selected == null) {
@@ -146,6 +148,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         }
     }
 
+    // The tabs separate calculation, saved work, and editable rhythm-theory reference data.
     private JPanel createContent() {
         JPanel root = new JPanel(new BorderLayout(8, 8));
         JPanel heading = new JPanel(new BorderLayout());
@@ -384,6 +387,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         calculate();
     }
 
+    // Rebuild the result summary and grid from current controls; surface validation as UI feedback.
     private void calculate() {
         if (refreshing) return;
         try {
@@ -402,6 +406,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         }
     }
 
+    // Ask for counts only for distinct unknown syllables, then save them into the shared lexicon.
     private void checkWithUnknownPrompts() {
         List<KorvaiParseResult> parses = parseInput();
         List<UnknownSyllable> unknowns = parses.stream()
@@ -427,6 +432,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         calculate();
     }
 
+    // Convert UI units and mode-specific phrase text into a validated domain request.
     private KorvaiCheckRequest readRequest() {
         List<KorvaiParseResult> parsed = parseInput();
         for (KorvaiParseResult part : parsed) {
@@ -461,6 +467,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         return List.of(KorvaiParser.parse(phraseInput.getText(), manager.lexicon()));
     }
 
+    // Present the model result in summary text, phrase spans, suggestions, and the tala grid.
     private void showResult(KorvaiCheckResult result) {
         resultTitle.setText(result.pass() ? "PASS · Lands on sama" : "NOT YET · Adjust the phrase");
         resultSummary.setText(result.summary());
@@ -527,6 +534,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         }
     }
 
+    // Restore every saved input before switching back to the Check Korvai tab.
     private void loadSaved(SavedKorvai saved) {
         refreshing = true;
         boolean loaded = false;
@@ -650,6 +658,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         calculate();
     }
 
+    // Translate the theory editor's anga notation into validated tala sections.
     private List<TalaAnga> parseAngas(String value) {
         List<TalaAnga> result = new ArrayList<>();
         for (String item : value.split(",", -1)) {
@@ -807,6 +816,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         }
     }
 
+    // Keep edits durable in the manager's dedicated data file.
     private boolean persist() {
         try {
             KorvaiStore.save(DATA_FILE, manager);

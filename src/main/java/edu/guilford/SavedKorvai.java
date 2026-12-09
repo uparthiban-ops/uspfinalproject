@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/** Snapshot of the inputs needed to reopen a named korvai in the checker. */
 public final class SavedKorvai implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id = UUID.randomUUID().toString();

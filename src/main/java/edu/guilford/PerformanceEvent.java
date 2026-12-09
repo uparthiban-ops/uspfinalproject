@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.io.Serializable;
 
+/** Aggregate data for one performance, including its checklists, schedule, costumes, and reflection. */
 public final class PerformanceEvent implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id = UUID.randomUUID().toString();
@@ -55,6 +56,7 @@ public final class PerformanceEvent implements Serializable {
     public String notes() { return notes; }
     public PerformanceStatus status() { return status; }
     public List<ChecklistItem> checklist() {
+        // Present open tasks first, while preserving the explicit user-defined order within each group.
         return checklist.stream().sorted(Comparator.comparing(ChecklistItem::isDone)
                 .thenComparingInt(ChecklistItem::sortOrder)).toList();
     }
@@ -160,6 +162,7 @@ public final class PerformanceEvent implements Serializable {
         normalizeMargamOrder();
     }
     public void moveMargamPiece(String id, int newIndex) {
+        // Reorder from the current visible sequence, then normalize indexes so the move persists.
         List<MargamPiece> ordered = new ArrayList<>(margamOrder());
         if (newIndex < 0 || newIndex >= ordered.size()) throw new IndexOutOfBoundsException("Margam position is out of range.");
         MargamPiece piece = ordered.stream().filter(value -> value.id().equals(id))
@@ -193,6 +196,7 @@ public final class PerformanceEvent implements Serializable {
                 .findFirst().ifPresent(value -> checklist.remove(value));
     }
     private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        // Migrate older serialized logistics-only fields into the shared checklist representation.
         input.defaultReadObject();
         if (logisticsChecklist == null) {
             logisticsChecklist = new ArrayList<>();
@@ -232,6 +236,7 @@ public final class PerformanceEvent implements Serializable {
                 .mapToInt(piece -> piece.isPacked() ? 1 : 0).sum();
     }
     public DurationTotal estimatedRuntime() {
+        // Runtime is the sum of all piece durations, independent of display formatting.
         long seconds = margamOrder().stream().mapToLong(piece -> piece.duration().toSeconds()).sum();
         return new DurationTotal(seconds / 60, seconds % 60);
     }

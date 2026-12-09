@@ -5,8 +5,10 @@ import java.nio.file.Path;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+/** Swing application entry point; loads each saved model before showing the main planner window. */
 public class Main {
     public static void main(String[] args) {
+        // Swing components are created on the event-dispatch thread for safe UI updates.
         SwingUtilities.invokeLater(() -> {
             try {
                 Planner planner = new Planner(Path.of("practice-planner-data.txt"));
