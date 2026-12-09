@@ -155,10 +155,6 @@ public final class PerformanceEvent implements Serializable {
     public void removeMargamPiece(String id) {
         if (!margamOrder.removeIf(piece -> piece.id().equals(id)))
             throw new IllegalArgumentException("Margam item was not found.");
-        for (PerformanceCostume costume : costumes) {
-            costume.setWornFor(costume.margamItemIds().stream()
-                    .filter(itemId -> !itemId.equals(id)).toList());
-        }
         normalizeMargamOrder();
     }
     public void moveMargamPiece(String id, int newIndex) {

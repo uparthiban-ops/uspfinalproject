@@ -600,7 +600,7 @@ public final class PerformancePlannerFrame extends JFrame {
         costumePanel.add(new JScrollPane(costumeList), BorderLayout.CENTER);
         JPanel costumeActions = new JPanel(new GridLayout(0, 2, 4, 4));
         costumeActions.add(button("Add", () -> addCostume(event)));
-        costumeActions.add(button("Edit pieces / worn pieces", () -> editCostume(event, costumeList.getSelectedValue())));
+        costumeActions.add(button("Edit costume", () -> editCostume(event, costumeList.getSelectedValue())));
         costumeActions.add(button("Remove selected", () -> {
             List<PerformanceCostume> selected = costumeList.getSelectedValuesList();
             if (!selected.isEmpty()) {
@@ -663,20 +663,6 @@ public final class PerformancePlannerFrame extends JFrame {
         JTable table = new JTable(tableModel);
         table.setFillsViewportHeight(true);
         table.setSelectionModel(new ClickToggleSelectionModel());
-        DefaultListModel<MargamPiece> margamModel = new DefaultListModel<>();
-        event.margamOrder().forEach(margamModel::addElement);
-        JList<MargamPiece> margamList = new JList<>(margamModel);
-        enableClickToToggleSelection(margamList);
-        margamList.setCellRenderer((list, piece, index, selected, focused) -> {
-            JLabel label = new JLabel(piece.name());
-            label.setOpaque(true); label.setBackground(selected ? GOLD : BURGUNDY);
-            label.setForeground(selected ? DEEP_BURGUNDY : CREAM);
-            return label;
-        });
-        margamList.setSelectedValue(null, false);
-        for (int i = 0; i < margamModel.size(); i++) {
-            if (costume.margamItemIds().contains(margamModel.get(i).id())) margamList.addSelectionInterval(i, i);
-        }
         JPanel content = new JPanel(new BorderLayout(6, 6));
         content.add(form(new String[]{"Costume name"}, name), BorderLayout.NORTH);
         JPanel piecePanel = new JPanel(new BorderLayout());
@@ -686,19 +672,13 @@ public final class PerformancePlannerFrame extends JFrame {
         pieceActions.add(button("Add piece", () -> tableModel.addPiece()));
         pieceActions.add(button("Remove selected pieces", () -> tableModel.removePieces(table.getSelectedRows())));
         piecePanel.add(pieceActions, BorderLayout.SOUTH);
-        JPanel wornPanel = new JPanel(new BorderLayout());
-        wornPanel.setBorder(BorderFactory.createTitledBorder("Worn for margam items"));
-        wornPanel.add(new JScrollPane(margamList), BorderLayout.CENTER);
-        JPanel split = new JPanel(new GridLayout(1, 2, 8, 8));
-        split.add(piecePanel); split.add(wornPanel);
-        content.add(split, BorderLayout.CENTER);
-        content.setPreferredSize(new Dimension(650, 400));
+        content.add(piecePanel, BorderLayout.CENTER);
+        content.setPreferredSize(new Dimension(500, 400));
         if (JOptionPane.showConfirmDialog(this, content, "Edit costume",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         try {
             costume.setName(name.getText());
             tableModel.applyTo(costume);
-            costume.setWornFor(margamList.getSelectedValuesList().stream().map(MargamPiece::id).toList());
             persistAndRefresh();
         } catch (IllegalArgumentException ex) { error(ex.getMessage()); }
     }

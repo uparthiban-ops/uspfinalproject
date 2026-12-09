@@ -6,20 +6,18 @@ import java.util.Objects;
 import java.util.UUID;
 import java.io.Serializable;
 
-/** A costume, its individual packable pieces, and the margam items for which it is worn. */
+/** A costume and its individually tracked, packable pieces. */
 public final class PerformanceCostume implements Serializable {
     private static final long serialVersionUID = 1L;
     private final String id = UUID.randomUUID().toString();
     private String name;
     private final List<CostumePiece> pieces = new ArrayList<>();
-    private final List<String> margamItemIds = new ArrayList<>();
 
     public PerformanceCostume(String name) { setName(name); }
 
     public String id() { return id; }
     public String name() { return name; }
     public List<CostumePiece> pieces() { return List.copyOf(pieces); }
-    public List<String> margamItemIds() { return List.copyOf(margamItemIds); }
 
     public void setName(String value) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException("Costume name cannot be blank.");
@@ -33,11 +31,6 @@ public final class PerformanceCostume implements Serializable {
     public void removePiece(String id) {
         if (!pieces.removeIf(piece -> piece.id().equals(id))) throw new IllegalArgumentException("Costume piece was not found.");
     }
-    public void setWornFor(List<String> itemIds) {
-        margamItemIds.clear();
-        margamItemIds.addAll(itemIds);
-    }
-
     /** One independently tracked item that makes up a costume. */
     public static final class CostumePiece implements Serializable {
         private static final long serialVersionUID = 1L;
