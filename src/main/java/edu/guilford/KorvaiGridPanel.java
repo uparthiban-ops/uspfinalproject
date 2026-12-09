@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.List;
+
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -14,7 +15,7 @@ import javax.swing.SwingConstants;
 final class KorvaiGridPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Color SAMA = new Color(255, 220, 110);
-    private static final Color UNKNOWN = new Color(255, 175, 175);
+    private static final Color BURGUNDY = new Color(104, 18, 52);
     private static final Color PASS_END = new Color(120, 220, 145);
     private static final Color FAIL_END = new Color(245, 120, 120);
     private static final Color[] REPEAT_COLORS = {
@@ -98,7 +99,7 @@ final class KorvaiGridPanel extends JPanel {
                     matra.setPreferredSize(new Dimension(56, 44));
                     matra.setBorder(BorderFactory.createLineBorder(Color.GRAY));
                     Color background = token == null ? Color.WHITE
-                            : token.unknown() ? UNKNOWN : colorForSpan(result.spans(), absoluteMatra);
+                            : token.unknown() ? BURGUNDY : colorForSpan(result.spans(), absoluteMatra);
                     if (absoluteMatra == 0) background = SAMA;
                     if (atEnd) background = result.landsOnSama() ? PASS_END : FAIL_END;
                     matra.setBackground(background);
