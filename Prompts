@@ -470,3 +470,4 @@ Example: Adi in chatusra nadai = 8 x 4 = 32 matras.
 - The grid shows exactly where each repeat starts and ends.
 - Changing thalam or nadai recalculates everything.
 - Theory data (thalams, nadais, syllables) can be edited without touching the checking logic.
+//can you make korvai checker the same pretty colors
