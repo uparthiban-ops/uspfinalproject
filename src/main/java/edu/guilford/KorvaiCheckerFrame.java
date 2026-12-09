@@ -1,6 +1,7 @@
 package edu.guilford;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -33,6 +34,11 @@ public final class KorvaiCheckerFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static final String[] OFFSET_UNITS = {"Matras", "Aksharas"};
     private static final Path DATA_FILE = Path.of("korvai-checker-data.bin");
+    private static final Color BURGUNDY = new Color(104, 18, 52);
+    private static final Color DEEP_BURGUNDY = new Color(62, 10, 32);
+    private static final Color LIGHT_BURGUNDY = new Color(132, 43, 75);
+    private static final Color GOLD = new Color(212, 175, 55);
+    private static final Color CREAM = new Color(255, 248, 235);
 
     private final KorvaiManager manager;
     private final PracticePlannerFrame calendarWindow;
@@ -76,6 +82,7 @@ public final class KorvaiCheckerFrame extends JFrame {
         setSize(1180, 850);
         setLocationRelativeTo(calendarWindow);
         setContentPane(createContent());
+        applyTheme();
         refreshTalaChoices();
         refreshNadaiChoices(null);
         refreshSavedList();
@@ -737,6 +744,62 @@ public final class KorvaiCheckerFrame extends JFrame {
                 .sorted(Comparator.comparing(Map.Entry::getKey))
                 .forEach(entry -> lexiconModel.addElement(
                         entry.getKey() + " · " + entry.getValue() + " matra(s)"));
+    }
+
+    private void applyTheme() {
+        getContentPane().setBackground(DEEP_BURGUNDY);
+        applyThemeToComponent(getContentPane());
+    }
+
+    private void applyThemeToComponent(java.awt.Component component) {
+        if (component instanceof JPanel panel) {
+            panel.setOpaque(true);
+            panel.setBackground(panel == getContentPane() ? DEEP_BURGUNDY : BURGUNDY);
+            if (panel.getBorder() instanceof javax.swing.border.TitledBorder border) {
+                border.setTitleColor(GOLD);
+            }
+        } else if (component instanceof JTabbedPane tabs) {
+            tabs.setBackground(BURGUNDY);
+            tabs.setForeground(GOLD);
+            tabs.setOpaque(true);
+        } else if (component instanceof JLabel label) {
+            label.setForeground(CREAM);
+        } else if (component instanceof JButton button) {
+            button.setBackground(LIGHT_BURGUNDY);
+            button.setForeground(GOLD);
+            button.setOpaque(true);
+            button.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(GOLD, 1),
+                    BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        } else if (component instanceof JTextField field) {
+            field.setBackground(CREAM);
+            field.setForeground(DEEP_BURGUNDY);
+            field.setCaretColor(DEEP_BURGUNDY);
+        } else if (component instanceof JTextArea area) {
+            area.setBackground(CREAM);
+            area.setForeground(DEEP_BURGUNDY);
+            area.setCaretColor(DEEP_BURGUNDY);
+        } else if (component instanceof JComboBox<?> comboBox) {
+            comboBox.setBackground(CREAM);
+            comboBox.setForeground(DEEP_BURGUNDY);
+        } else if (component instanceof JSpinner spinner) {
+            spinner.setBackground(CREAM);
+            spinner.setForeground(DEEP_BURGUNDY);
+        } else if (component instanceof JList<?> list) {
+            list.setBackground(BURGUNDY);
+            list.setForeground(CREAM);
+            list.setSelectionBackground(GOLD);
+            list.setSelectionForeground(DEEP_BURGUNDY);
+        } else if (component instanceof JScrollPane scrollPane) {
+            scrollPane.setBorder(BorderFactory.createLineBorder(GOLD, 1));
+            scrollPane.getViewport().setBackground(BURGUNDY);
+        }
+
+        if (component instanceof java.awt.Container container) {
+            for (java.awt.Component child : container.getComponents()) {
+                applyThemeToComponent(child);
+            }
+        }
     }
 
     private boolean persist() {
