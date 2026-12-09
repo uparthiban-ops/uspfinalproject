@@ -142,8 +142,7 @@ public final class PerformanceEvent implements Serializable {
     }
 
     private void normalizeMargamOrder() {
-        List<MargamPiece> ordered = new ArrayList<>(margamOrder());
-        for (int i = 0; i < ordered.size(); i++) ordered.get(i).setOrder(i);
+        for (int i = 0; i < margamOrder.size(); i++) margamOrder.get(i).setOrder(i);
     }
 
     public record DurationTotal(long minutes, long seconds) {

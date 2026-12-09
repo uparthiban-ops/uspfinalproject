@@ -211,9 +211,6 @@ public final class PracticePlannerFrame extends JFrame {
         }
     }
 
-    record Adavu(String name, String setName, String jathi, String notes) {
-    }
-
     final class ThalamTrainerPanel extends JPanel {
         private static final long serialVersionUID = 1L;
         private static final int[] NADAIS = {3, 4, 5, 7, 9};
@@ -917,10 +914,18 @@ public final class PracticePlannerFrame extends JFrame {
                 JButton practiceButton = new JButton("Open Practice");
                 practiceButton.setAlignmentX(LEFT_ALIGNMENT);
                 practiceButton.addActionListener(event -> openPracticeScreen(item));
+                JButton editButton = new JButton("Edit Practice");
+                editButton.setAlignmentX(LEFT_ALIGNMENT);
+                editButton.addActionListener(event -> editPracticeItem(item));
+                JButton deleteButton = new JButton("Delete Practice");
+                deleteButton.setAlignmentX(LEFT_ALIGNMENT);
+                deleteButton.addActionListener(event -> deletePracticeItem(item));
                 JPanel itemPanel = new JPanel();
                 itemPanel.setLayout(new BoxLayout(itemPanel, BoxLayout.Y_AXIS));
                 itemPanel.add(checkBox);
                 itemPanel.add(practiceButton);
+                itemPanel.add(editButton);
+                itemPanel.add(deleteButton);
                 checklistPanel.add(itemPanel);
                 checklistPanel.add(Box.createVerticalStrut(4));
             }
@@ -1029,6 +1034,63 @@ public final class PracticePlannerFrame extends JFrame {
         }
     }
 
+    private void editPracticeItem(PracticeItem item) {
+        JTextField titleField = new JTextField(item.title());
+        JComboBox<PracticeType> typeField = new JComboBox<>(PracticeType.values());
+        typeField.setSelectedItem(item.type());
+        JTextField dateField = new JTextField(item.date().toString());
+        JTextField speedField = new JTextField(item.speed());
+        JSpinner repetitionsField = new JSpinner(
+                new SpinnerNumberModel(item.repetitionGoal(), 1, Integer.MAX_VALUE, 1));
+        JPanel fields = new JPanel(new GridLayout(0, 2, 6, 6));
+        addFormRow(fields, "Practice item", titleField);
+        addFormRow(fields, "Type", typeField);
+        addFormRow(fields, "Date (YYYY-MM-DD)", dateField);
+        addFormRow(fields, "Speed", speedField);
+        addFormRow(fields, "Repetition goal", repetitionsField);
+        applyThemeToComponent(fields);
+
+        while (JOptionPane.showConfirmDialog(this, fields, "Edit Practice",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            String title = titleField.getText().trim();
+            String speed = speedField.getText().trim();
+            try {
+                if (title.isEmpty() || speed.isEmpty()) {
+                    throw new IllegalArgumentException("Enter a practice item and speed.");
+                }
+                PracticeItem updatedItem = new PracticeItem(title,
+                        (PracticeType) typeField.getSelectedItem(),
+                        LocalDate.parse(dateField.getText().trim()), speed,
+                        (Integer) repetitionsField.getValue(), item.completed());
+                planner.updateItem(item, updatedItem);
+                selectedDate = updatedItem.date();
+                displayedMonth = YearMonth.from(selectedDate);
+                refreshSafely();
+                return;
+            } catch (DateTimeParseException | IllegalArgumentException e) {
+                showError("Enter a valid date, practice item, and speed.");
+            } catch (IllegalStateException e) {
+                showError(e.getMessage());
+                return;
+            }
+        }
+    }
+
+    private void deletePracticeItem(PracticeItem item) {
+        int choice = JOptionPane.showConfirmDialog(this,
+                "Delete \"" + item.title() + "\" on " + item.date() + "?",
+                "Delete Practice", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            planner.removeItem(item);
+            refreshSafely();
+        } catch (IllegalStateException e) {
+            showError(e.getMessage());
+        }
+    }
+
     private void addRecurringPractice() {
         JTextField titleField = new JTextField();
         JComboBox<PracticeType> typeField = new JComboBox<>(PracticeType.values());
@@ -1096,71 +1158,18 @@ public final class PracticePlannerFrame extends JFrame {
     }
 
     private void openAdavuLibrary() {
+        AdavuLibrary library;
+        try {
+            library = new AdavuLibrary(java.nio.file.Path.of("adavu-library-data.txt"));
+        } catch (IOException e) {
+            showError("Could not load Adavu Library data: " + e.getMessage());
+            return;
+        }
+        List<Adavu> adavus = new ArrayList<>(library.entries());
+
         JDialog dialog = new JDialog(this, "Adavu Library", true);
         dialog.setSize(760, 540);
         dialog.setLocationRelativeTo(this);
-
-        List<Adavu> adavus = new ArrayList<>();
-        adavus.add(new Adavu("Tatta Adavu 1", "Tatta",
-                "Tai ya tai hi",
-                "Flat tap with the right foot (tai ya), then the left (tai hi). One tap on each side counts as one step.\n\nLift the foot toward the inner thigh before each tap, strike with the whole sole, keep palms at the waist facing outward, and hold araimandi."));
-        adavus.add(new Adavu("Tatta Adavu 2", "Tatta",
-                "Tai ya tai hi Tai ya tai hi",
-                "Two flat taps with the right foot, then two with the left. Four taps in total count as one side.\n\nUse the same flat-foot rules as Tatta 1."));
-        adavus.add(new Adavu("Tatta Adavu 3", "Tatta",
-                "Tai Tai Tam",
-                "Three flat taps with the right foot (Tai Tai Tam), then three flat taps with the left (Tai Tai Tam)."));
-        adavus.add(new Adavu("Tatta Adavu 4", "Tatta",
-                "Tai Tai Tai Ya Tam",
-                "Stamp the feet alternately four times."));
-        adavus.add(new Adavu("Tatta Adavu 5", "Tatta",
-                "Tai ya Tai ya Tai Tai Tam",
-                "The first two taps are slow, with two syllables per tap; the final Tai, Tai, Tam are quick, with one syllable per tap.\n\nKeep the quick taps as flat and clear as the slow ones."));
-        adavus.add(new Adavu("Tatta Adavu 6", "Tatta",
-                "Tai Tai Tam Tai Tai Tam",
-                "Stamp the feet three times, pause slightly, then stamp three times again."));
-        adavus.add(new Adavu("Tatta Adavu 7", "Tatta",
-                "Tai Tai Tat Tat Tai Tai Tam",
-                "Stamp twice, then the other foot once, then the original feet three more times for seven beats."));
-
-        adavus.add(new Adavu("Natta Adavu 1", "Natta",
-                "Tai yum tat tat, tai yum tam",
-                "Stretch the leg to the side, strike the heel, and return to araimandi.\n\nThe standing leg holds araimandi and the torso does not lean."));
-        adavus.add(new Adavu("Natta Adavu 2", "Natta",
-                "Tai yum tat tat, tai yum tam, Tai yum tat tat, tai yum tam",
-                "Repeat the Natta Adavu 1 phrase twice consecutively on each side."));
-        adavus.add(new Adavu("Natta Adavu 3", "Natta",
-                "Tai yum tat tat, tai yum tam, Tai yum tat tat, tai yum tam",
-                "Stretch one leg to the side and strike the heel, then repeat with the other leg. Finish with a back tap such as dit dit thai."));
-        adavus.add(new Adavu("Natta Adavu 4", "Natta",
-                "Tai yum tat tat, tai yum tam, Tai yum tat tat, tai yum tam, Tai yum tat tat, tai yum tam, Tai yum tat tat, tai yum tam",
-                "Double each movement from Natta Adavu 3. Hold the standing leg in araimandi throughout."));
-
-        adavus.add(new Adavu("Visharu Adavu 1", "Visharu",
-                "Ta tai tai ta (Tai ha tai hi)",
-                "Cross the feet into the swastika position and sweep side to side.\n\nKeep the torso centered while the feet travel. Keep soft and loud sounds distinct."));
-
-        adavus.add(new Adavu("Tatti Mettu Adavu", "Tatti Mettu",
-                "Tat tai ta ha, dhit tai ta ha",
-                "Combine a flat tap with a heel strike. Count both halves evenly and keep heel contact clean and crisp."));
-        adavus.add(new Adavu("Kuditta Mettu Adavu", "Kuditta Mettu",
-                "Tai hat tai hi",
-                "Jump onto the toes, then strike the heels down while the toes remain in contact with the floor.\n\nKeep araimandi on every landing and make jumps small and controlled."));
-        adavus.add(new Adavu("Tat Tai Ta Ha Adavu", "Tat Tai Ta Ha",
-                "Tai tai taa haa",
-                "A bridge between tapping and jumping adavus. Keep the four syllables even, with the final two held longer."));
-        adavus.add(new Adavu("Sarikkal Adavu", "Sarikkal",
-                "Tai kat tai hi",
-                "Slide or glide smoothly without hopping or bouncing. Transfer weight within araimandi and keep both knees turned out."));
-        adavus.add(new Adavu("Mandi Adavu", "Mandi",
-                "Tat tai taa",
-                "Rise and sit smoothly in the full-sitting (muzhumandi) position. Keep the spine straight and do not sit back on the heels."));
-        adavus.add(new Adavu("Small Teermanam", "Teermanam",
-                "Tari kita tom",
-                "A concluding adavu repeated three times. The final landing of the third repeat must fall exactly on sam."));
-        adavus.add(new Adavu("Big Teermanam", "Teermanam",
-                "Tari kita tom",
-                "A big teermanam joins several units. Work out the count first and finish the three repeats exactly on sam."));
 
         JComboBox<String> setField = new JComboBox<>(adavus.stream()
                 .map(Adavu::setName).distinct().toArray(String[]::new));
@@ -1200,7 +1209,19 @@ public final class PracticePlannerFrame extends JFrame {
         visualArea.add(nattaVisual, "Natta");
         visualArea.add(visharuVisual, "Visharu");
 
+        boolean[] refreshing = {false};
         Runnable refreshList = () -> {
+            if (refreshing[0]) {
+                return;
+            }
+            refreshing[0] = true;
+            String selectedSet = (String) setField.getSelectedItem();
+            List<String> setNames = adavus.stream().map(Adavu::setName).distinct().toList();
+            setField.removeAllItems();
+            setNames.forEach(setField::addItem);
+            if (setNames.contains(selectedSet)) {
+                setField.setSelectedItem(selectedSet);
+            }
             adavuList.removeAll();
             for (Adavu adavu : adavus) {
                 if (adavu.setName().equals(setField.getSelectedItem())) {
@@ -1210,19 +1231,89 @@ public final class PracticePlannerFrame extends JFrame {
             if (adavuCount(adavuList) > 0) {
                 adavuList.select(0);
             }
-            showAdavuDetails(adavuList, adavus, details, visualLayout, visualArea);
+            refreshing[0] = false;
+            showAdavuDetails(adavuList, (String) setField.getSelectedItem(),
+                    adavus, details, visualLayout, visualArea);
         };
-        setField.addActionListener(event -> refreshList.run());
-        adavuList.addItemListener(event -> showAdavuDetails(
-                adavuList, adavus, details, visualLayout, visualArea));
+        setField.addActionListener(event -> {
+            if (!refreshing[0]) {
+                refreshList.run();
+            }
+        });
+        adavuList.addItemListener(event -> showAdavuDetails(adavuList,
+                (String) setField.getSelectedItem(), adavus, details, visualLayout, visualArea));
         refreshList.run();
+
+        JButton addAdavu = new JButton("Add Adavu");
+        addAdavu.addActionListener(event -> {
+            JTextField nameField = new JTextField();
+            JTextField partField = new JTextField((String) setField.getSelectedItem());
+            JTextField jathiField = new JTextField();
+            JTextArea notesField = new JTextArea(5, 24);
+            notesField.setLineWrap(true);
+            notesField.setWrapStyleWord(true);
+            JPanel fields = new JPanel(new GridLayout(0, 2, 6, 6));
+            addFormRow(fields, "Adavu name", nameField);
+            addFormRow(fields, "Part / set", partField);
+            addFormRow(fields, "Jathi syllables", jathiField);
+            addFormRow(fields, "Notes", new JScrollPane(notesField));
+            applyThemeToComponent(fields);
+            applyThemeToComponent(notesField);
+
+            while (JOptionPane.showConfirmDialog(dialog, fields, "Add Adavu",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+                try {
+                    Adavu newAdavu = new Adavu(nameField.getText().trim(), partField.getText().trim(),
+                            jathiField.getText().trim(), notesField.getText().trim());
+                    library.add(newAdavu);
+                    adavus.clear();
+                    adavus.addAll(library.entries());
+                    refreshList.run();
+                    setField.setSelectedItem(newAdavu.setName());
+                    refreshList.run();
+                    adavuList.select(adavuList.getItemCount() - 1);
+                    showAdavuDetails(adavuList, (String) setField.getSelectedItem(),
+                            adavus, details, visualLayout, visualArea);
+                    return;
+                } catch (IllegalArgumentException e) {
+                    showError(e.getMessage());
+                } catch (IOException e) {
+                    showError("Could not save Adavu Library data: " + e.getMessage());
+                    return;
+                }
+            }
+        });
+        JButton deleteAdavu = new JButton("Delete Selected");
+        deleteAdavu.addActionListener(event -> {
+            Adavu selected = findAdavu(adavuList.getSelectedItem(),
+                    (String) setField.getSelectedItem(), adavus);
+            if (selected == null) {
+                showError("Select an adavu first.");
+                return;
+            }
+            int choice = JOptionPane.showConfirmDialog(dialog,
+                    "Delete \"" + selected.name() + "\" from " + selected.setName() + "?",
+                    "Delete Adavu", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (choice != JOptionPane.YES_OPTION) {
+                return;
+            }
+            try {
+                library.remove(selected);
+                adavus.clear();
+                adavus.addAll(library.entries());
+                refreshList.run();
+            } catch (IOException | IllegalStateException e) {
+                showError("Could not delete the adavu: " + e.getMessage());
+            }
+        });
 
         JTextField dateField = new JTextField(LocalDate.now().toString());
         JComboBox<String> speedField = new JComboBox<>(new String[]{"First kala", "Second kala", "Third kala"});
         JSpinner repetitionsField = new JSpinner(new SpinnerNumberModel(8, 1, 999, 1));
         JButton addToCalendar = new JButton("Add to Calendar");
         addToCalendar.addActionListener(event -> {
-            Adavu selected = findAdavu(adavuList.getSelectedItem(), adavus);
+            Adavu selected = findAdavu(adavuList.getSelectedItem(),
+                    (String) setField.getSelectedItem(), adavus);
             if (selected == null) {
                 showError("Select an adavu first.");
                 return;
@@ -1243,6 +1334,10 @@ public final class PracticePlannerFrame extends JFrame {
         JPanel left = new JPanel(new BorderLayout());
         left.add(setField, BorderLayout.NORTH);
         left.add(new JScrollPane(adavuList), BorderLayout.CENTER);
+        JPanel libraryActions = new JPanel(new GridLayout(1, 2, 6, 6));
+        libraryActions.add(addAdavu);
+        libraryActions.add(deleteAdavu);
+        left.add(libraryActions, BorderLayout.SOUTH);
         left.setBorder(BorderFactory.createLineBorder(GOLD, 1));
         JPanel right = new JPanel(new BorderLayout(6, 6));
         JPanel detailContent = new JPanel(new BorderLayout(4, 4));
@@ -1274,10 +1369,10 @@ public final class PracticePlannerFrame extends JFrame {
         return list.getItemCount();
     }
 
-    private static void showAdavuDetails(java.awt.List list, List<Adavu> adavus,
+    private static void showAdavuDetails(java.awt.List list, String setName, List<Adavu> adavus,
                                          JTextArea details, java.awt.CardLayout visualLayout,
                                          JPanel visualArea) {
-        Adavu selected = findAdavu(list.getSelectedItem(), adavus);
+        Adavu selected = findAdavu(list.getSelectedItem(), setName, adavus);
         if (selected != null) {
             details.setText("Jathi syllables\n" + selected.jathi()
                     + "\n\nNotes\n" + selected.notes());
@@ -1288,15 +1383,18 @@ public final class PracticePlannerFrame extends JFrame {
             } else {
                 visualArea.setVisible(false);
             }
+        } else {
+            details.setText("");
+            visualArea.setVisible(false);
         }
     }
 
-    private static Adavu findAdavu(String name, List<Adavu> adavus) {
-        if (name == null) {
+    private static Adavu findAdavu(String name, String setName, List<Adavu> adavus) {
+        if (name == null || setName == null) {
             return null;
         }
         for (Adavu adavu : adavus) {
-            if (adavu.name().equals(name)) {
+            if (adavu.name().equals(name) && adavu.setName().equals(setName)) {
                 return adavu;
             }
         }

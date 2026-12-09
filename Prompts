@@ -471,3 +471,6 @@ Example: Adi in chatusra nadai = 8 x 4 = 32 matras.
 - Changing thalam or nadai recalculates everything.
 - Theory data (thalams, nadais, syllables) can be edited without touching the checking logic.
 //can you make korvai checker the same pretty colors
+//add a button to edit the practice- make it change all the things that i could when creating a practice and it should have a way to delete a practice
+//can you make the aduvu library editable so i can add and delete from any part of it
+//the move up and down button in the maragam window isn't working i need to be able to move my pieces up down the order

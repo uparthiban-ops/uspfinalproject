@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -16,6 +17,9 @@ public final class Planner {
     private final Path dataFile;
     private final List<PracticeItem> items = new ArrayList<>();
     private final List<RecurringPractice> recurringPractices = new ArrayList<>();
+    private final Set<RecurringOccurrence> recurrenceExceptions = new HashSet<>();
+
+    private record RecurringOccurrence(RecurringPractice recurrence, LocalDate date) { }
 
     public Planner(Path dataFile) {
         this.dataFile = dataFile;
@@ -34,13 +38,11 @@ public final class Planner {
                             LocalDate.parse(fields[3]), decode(fields[4]),
                             Integer.parseInt(fields[5]), Boolean.parseBoolean(fields[6])));
                 } else if (fields[0].equals("R") && fields.length == 7) {
-                    Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
-                    for (String day : fields[6].split(",")) {
-                        days.add(DayOfWeek.valueOf(day));
-                    }
-                    recurringPractices.add(new RecurringPractice(decode(fields[1]),
-                            PracticeType.valueOf(fields[2]), decode(fields[3]),
-                            Integer.parseInt(fields[4]), LocalDate.parse(fields[5]), days));
+                    recurringPractices.add(readRecurrence(fields));
+                } else if (fields[0].equals("X") && fields.length == 8) {
+                    RecurringPractice recurrence = readRecurrence(fields);
+                    recurrenceExceptions.add(new RecurringOccurrence(recurrence,
+                            LocalDate.parse(fields[7])));
                 } else {
                     throw new IllegalArgumentException("Unrecognized data row");
                 }
@@ -58,11 +60,11 @@ public final class Planner {
                     Integer.toString(item.repetitionGoal()), Boolean.toString(item.completed())));
         }
         for (RecurringPractice rule : recurringPractices) {
-            String days = rule.days().stream().sorted()
-                    .map(DayOfWeek::name).reduce((left, right) -> left + "," + right).orElse("");
-            lines.add(String.join("|", "R", encode(rule.title()), rule.type().name(),
-                    encode(rule.speed()), Integer.toString(rule.repetitionGoal()),
-                    rule.startsOn().toString(), days));
+            lines.add(serializeRecurrence("R", rule));
+        }
+        for (RecurringOccurrence exception : recurrenceExceptions) {
+            lines.add(serializeRecurrence("X", exception.recurrence()) + "|"
+                    + exception.date());
         }
         Files.write(dataFile, lines, StandardCharsets.UTF_8);
     }
@@ -73,6 +75,24 @@ public final class Planner {
 
     public void addRecurrence(RecurringPractice recurrence) {
         recurringPractices.add(recurrence);
+    }
+
+    public void updateItem(PracticeItem item, PracticeItem updatedItem) {
+        int index = items.indexOf(item);
+        if (index < 0) {
+            throw new IllegalStateException("The selected practice item is no longer in the plan.");
+        }
+        excludeRecurringOccurrence(item);
+        items.set(index, updatedItem.withCompleted(item.completed()));
+    }
+
+    public void removeItem(PracticeItem item) {
+        int index = items.indexOf(item);
+        if (index < 0) {
+            throw new IllegalStateException("The selected practice item is no longer in the plan.");
+        }
+        excludeRecurringOccurrence(item);
+        items.remove(index);
     }
 
     public void setCompleted(PracticeItem item, boolean completed) {
@@ -98,19 +118,50 @@ public final class Planner {
                 if (recurrence.days().contains(date.getDayOfWeek())) {
                     PracticeItem occurrence = new PracticeItem(recurrence.title(), recurrence.type(),
                             date, recurrence.speed(), recurrence.repetitionGoal(), false);
-                    boolean alreadyScheduled = items.stream().anyMatch(item ->
+                    boolean excluded = recurrenceExceptions.contains(new RecurringOccurrence(recurrence, date));
+                    boolean alreadyScheduled = !excluded && items.stream().anyMatch(item ->
                             item.title().equals(occurrence.title())
                                     && item.type() == occurrence.type()
                                     && item.date().equals(occurrence.date())
                                     && item.speed().equals(occurrence.speed())
                                     && item.repetitionGoal() == occurrence.repetitionGoal());
-                    if (!alreadyScheduled) {
+                    if (!excluded && !alreadyScheduled) {
                         items.add(occurrence);
                     }
                 }
                 date = date.plusDays(1);
             }
         }
+    }
+
+    private void excludeRecurringOccurrence(PracticeItem item) {
+        for (RecurringPractice recurrence : recurringPractices) {
+            if (recurrence.title().equals(item.title())
+                    && recurrence.type() == item.type()
+                    && recurrence.speed().equals(item.speed())
+                    && recurrence.repetitionGoal() == item.repetitionGoal()
+                    && !item.date().isBefore(recurrence.startsOn())
+                    && recurrence.days().contains(item.date().getDayOfWeek())) {
+                recurrenceExceptions.add(new RecurringOccurrence(recurrence, item.date()));
+            }
+        }
+    }
+
+    private static RecurringPractice readRecurrence(String[] fields) {
+        Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
+        for (String day : fields[6].split(",")) {
+            days.add(DayOfWeek.valueOf(day));
+        }
+        return new RecurringPractice(decode(fields[1]), PracticeType.valueOf(fields[2]),
+                decode(fields[3]), Integer.parseInt(fields[4]), LocalDate.parse(fields[5]), days);
+    }
+
+    private static String serializeRecurrence(String recordType, RecurringPractice recurrence) {
+        String days = recurrence.days().stream().sorted()
+                .map(DayOfWeek::name).reduce((left, right) -> left + "," + right).orElse("");
+        return String.join("|", recordType, encode(recurrence.title()), recurrence.type().name(),
+                encode(recurrence.speed()), Integer.toString(recurrence.repetitionGoal()),
+                recurrence.startsOn().toString(), days);
     }
 
     private static String encode(String value) {

@@ -120,6 +120,24 @@ class PerformanceManagerTest {
     }
 
     @Test
+    void margamPiecesCanMoveUpAndDownInRunningOrder() {
+        PerformanceEvent event = new PerformanceManager().createEvent("Recital",
+                PerformanceEventType.RECITAL, LocalDate.of(2026, 12, 1), null, null, "", "");
+        event.addMargamPiece("Alarippu", "", "", Duration.ofMinutes(5), "");
+        MargamPiece jatiswaram = event.addMargamPiece("Jatiswaram", "", "", Duration.ofMinutes(8), "");
+        event.addMargamPiece("Varnam", "", "", Duration.ofMinutes(25), "");
+
+        event.moveMargamPiece(jatiswaram.id(), 0);
+        assertEquals(List.of("Jatiswaram", "Alarippu", "Varnam"),
+                event.margamOrder().stream().map(MargamPiece::name).toList());
+
+        event.moveMargamPiece(jatiswaram.id(), 2);
+        assertEquals(List.of("Alarippu", "Varnam", "Jatiswaram"),
+                event.margamOrder().stream().map(MargamPiece::name).toList());
+        assertEquals(List.of(0, 1, 2), event.margamOrder().stream().map(MargamPiece::order).toList());
+    }
+
+    @Test
     void everyEventTypeHasDefaultItemsForEachCategory() {
         PerformanceManager manager = new PerformanceManager();
         for (PerformanceEventType type : PerformanceEventType.values()) {
