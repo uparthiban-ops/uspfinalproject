@@ -1,0 +1,6 @@
+edu\guilford\KorvaiParser$RawToken.class
+edu\guilford\SyllableLexicon.class
+edu\guilford\KorvaiParser$RawParser.class
+edu\guilford\KorvaiParser.class
+edu\guilford\KorvaiParser$ParseException.class
+edu\guilford\KorvaiStore.class
