@@ -85,10 +85,4 @@ public final class ChecklistItem implements Serializable {
     }
     public void setSortOrder(int value) { sortOrder = value; }
 
-    ChecklistItem copy() {
-        ChecklistItem copy = new ChecklistItem(id, title, category, done, dueOffsetDays,
-                dueTime, notes, sortOrder);
-        copy.setAssignee(assigneeName(), assigneeEmail());
-        return copy;
-    }
 }

@@ -41,7 +41,4 @@ public final class ChecklistTemplateItem implements Serializable {
     public void setDueOffsetDays(int value) { dueOffsetDays = value; }
     public void setSortOrder(int value) { sortOrder = value; }
 
-    ChecklistTemplateItem copy() {
-        return new ChecklistTemplateItem(id, title, category, dueOffsetDays, sortOrder);
-    }
 }

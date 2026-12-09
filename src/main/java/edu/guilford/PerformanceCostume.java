@@ -14,11 +14,6 @@ public final class PerformanceCostume implements Serializable {
     private final List<String> margamItemIds = new ArrayList<>();
 
     public PerformanceCostume(String name) { setName(name); }
-    PerformanceCostume(String name, List<CostumePiece> pieces, List<String> margamItemIds) {
-        setName(name);
-        this.pieces.addAll(pieces);
-        this.margamItemIds.addAll(margamItemIds);
-    }
 
     public String id() { return id; }
     public String name() { return name; }
@@ -42,11 +37,6 @@ public final class PerformanceCostume implements Serializable {
         margamItemIds.addAll(itemIds);
     }
 
-    PerformanceCostume copy() {
-        List<CostumePiece> pieceCopies = pieces.stream().map(CostumePiece::copy).toList();
-        return new PerformanceCostume(name, pieceCopies, margamItemIds);
-    }
-
     public static final class CostumePiece implements Serializable {
         private static final long serialVersionUID = 1L;
         private final String id = UUID.randomUUID().toString();
@@ -54,7 +44,6 @@ public final class PerformanceCostume implements Serializable {
         private boolean packed;
 
         public CostumePiece(String name) { setName(name); }
-        private CostumePiece(String name, boolean packed) { setName(name); this.packed = packed; }
         public String id() { return id; }
         public String name() { return name; }
         public boolean isPacked() { return packed; }
@@ -63,6 +52,5 @@ public final class PerformanceCostume implements Serializable {
             name = Objects.requireNonNull(value).trim();
         }
         public void setPacked(boolean value) { packed = value; }
-        private CostumePiece copy() { return new CostumePiece(name, packed); }
     }
 }
